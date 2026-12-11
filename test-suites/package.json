@@ -1,0 +1,16 @@
+{
+  "name": "agroguard-test-suites",
+  "version": "1.0.0",
+  "description": "Comprehensive API, Security, Load, and ML Regression test suites generating 300+ case Excel reports",
+  "private": true,
+  "scripts": {
+    "test:api": "node 02-api-functional-tests.js",
+    "test:security": "node 03-security-verification-tests.js",
+    "test:load": "node 04-load-performance-tests.js",
+    "test:ml": "node 05-ml-regression-tests.js",
+    "test:all": "node 02-api-functional-tests.js && node 03-security-verification-tests.js && node 04-load-performance-tests.js && node 05-ml-regression-tests.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

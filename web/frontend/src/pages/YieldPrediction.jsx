@@ -87,7 +87,7 @@ export default function YieldPrediction() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <form onSubmit={handleSubmit} className="bg-white agro-card p-6 sm:p-8 border border-gray-100 space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="bg-white agro-card p-6 sm:p-8 border border-gray-100 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">Crop</label>

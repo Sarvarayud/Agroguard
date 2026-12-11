@@ -1,0 +1,9 @@
+{
+  "name": "agroguard-load-tests",
+  "version": "1.0.0",
+  "description": "Baseline load testing script (100 VUs / 60s) for AgroGuard AI backend",
+  "private": true,
+  "scripts": {
+    "load:baseline": "node baseline-load-test.js"
+  }
+}

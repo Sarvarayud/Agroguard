@@ -35,6 +35,7 @@ router.post("/", requireAuth, (req, res) => {
   const { crop, variety, pricePerKg, quantityKg, location, description, sellerType, recommended } = req.body;
   if (!crop) return res.status(400).json({ error: "crop is required" });
 
+  const isAdmin = req.user.role === "Admin";
   const id = nanoid();
   db.prepare(
     `INSERT INTO seed_listings
@@ -44,14 +45,14 @@ router.post("/", requireAuth, (req, res) => {
     id,
     req.user.id,
     req.user.full_name || "Farmer",
-    sellerType || "Farmer",
+    isAdmin && sellerType ? sellerType : "Farmer",
     crop,
     variety || null,
     pricePerKg ?? null,
     quantityKg ?? null,
     location || req.user.location || null,
     description || null,
-    recommended ? 1 : 0
+    isAdmin && recommended ? 1 : 0
   );
 
   const listing = db.prepare("SELECT * FROM seed_listings WHERE id = ?").get(id);

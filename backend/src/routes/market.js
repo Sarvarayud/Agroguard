@@ -2,9 +2,9 @@ import { Router } from "express";
 import jwt from "jsonwebtoken";
 import db from "../db/index.js";
 import { requireAuth } from "../middleware/auth.js";
+import { getJwtSecret } from "../utils/jwtConfig.js";
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || "agroguard-dev-secret";
 
 const MARKET_CATALOG = [
   {
@@ -104,7 +104,7 @@ function getOptionalUser(req) {
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
   if (!token) return null;
   try {
-    const payload = jwt.verify(token, JWT_SECRET);
+    const payload = jwt.verify(token, getJwtSecret());
     if (!payload?.userId) return null;
     return db.prepare("SELECT id, region, state_name FROM users WHERE id = ?").get(payload.userId) || null;
   } catch {

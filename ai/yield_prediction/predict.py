@@ -77,7 +77,12 @@ SEASON_NORMALIZE = {
 def load_yield_model():
     if not MODEL_PATH.exists():
         raise FileNotFoundError(f"Trained yield model not found at {MODEL_PATH}")
-    return joblib.load(MODEL_PATH)
+    model = joblib.load(MODEL_PATH)
+    if hasattr(model, "named_steps") and "regressor" in model.named_steps:
+        model.named_steps["regressor"].n_jobs = 1
+    elif hasattr(model, "n_jobs"):
+        model.n_jobs = 1
+    return model
 
 
 def predict_yield(

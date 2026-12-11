@@ -12,7 +12,10 @@ DATASET_PATH = BASE_DIR.parent.parent / "backend" / "dataset" / "crop_diseases.j
 def load_model():
     if not MODEL_PATH.exists():
         raise FileNotFoundError(f"Trained disease model not found at {MODEL_PATH}")
-    return joblib.load(MODEL_PATH)
+    model = joblib.load(MODEL_PATH)
+    if hasattr(model, "n_jobs"):
+        model.n_jobs = 1
+    return model
 
 
 def predict_disease(image_path: str, crop_hint: str = ""):

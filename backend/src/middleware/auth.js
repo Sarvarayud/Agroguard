@@ -1,7 +1,6 @@
 import jwt from "jsonwebtoken";
 import db from "../db/index.js";
-
-const JWT_SECRET = process.env.JWT_SECRET || "agroguard-dev-secret";
+import { getJwtSecret } from "../utils/jwtConfig.js";
 
 export function requireAuth(req, res, next) {
   const header = req.headers.authorization || "";
@@ -9,12 +8,12 @@ export function requireAuth(req, res, next) {
   if (!token) return res.status(401).json({ error: "Missing auth token" });
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET);
+    const payload = jwt.verify(token, getJwtSecret());
     const user = db.prepare("SELECT * FROM users WHERE id = ?").get(payload.userId);
     if (!user) return res.status(401).json({ error: "User not found" });
     req.user = user;
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({ error: "Invalid or expired token" });
   }
 }

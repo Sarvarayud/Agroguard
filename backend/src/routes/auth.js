@@ -4,9 +4,9 @@ import jwt from "jsonwebtoken";
 import db from "../db/index.js";
 import { ensureStarterFarm } from "../db/starterFarm.js";
 import { generateCode, otpProviderStatus, sendOtp } from "../services/otpService.js";
+import { getJwtSecret } from "../utils/jwtConfig.js";
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || "agroguard-dev-secret";
 
 // GET /api/auth/otp-status - exposes whether real Email/SMS OTP delivery is configured
 router.get("/otp-status", (req, res) => {
@@ -46,6 +46,10 @@ router.post("/send-otp", async (req, res) => {
       });
     }
 
+    if (process.env.NODE_ENV === "production") {
+      return res.status(503).json({ error: "OTP delivery provider is not configured in production." });
+    }
+
     return res.json({
       success: true,
       message: `Real-time OTP generated (${result.reason} — shown below for local testing)`,
@@ -56,7 +60,7 @@ router.post("/send-otp", async (req, res) => {
     });
   } catch (err) {
     console.error("OTP send failed:", err.message);
-    return res.status(502).json({ error: `Failed to deliver OTP: ${err.message}` });
+    return res.status(502).json({ error: "Failed to deliver OTP. Please try again later." });
   }
 });
 
@@ -113,12 +117,15 @@ router.post("/verify-otp", (req, res) => {
 
   ensureStarterFarm(user.id, user.region || "Maharashtra");
 
-  const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "30d" });
+  const token = jwt.sign({ userId: user.id }, getJwtSecret(), { expiresIn: "24h" });
   res.json({ success: true, token, user });
 });
 
 // POST /api/auth/social-demo { provider: 'google'|'apple' }
 router.post("/social-demo", (req, res) => {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_AUTH !== "true") {
+    return res.status(403).json({ error: "Demo social login is disabled in production." });
+  }
   const provider = req.body.provider === "apple" ? "Apple" : "Google";
   const email = `${provider.toLowerCase()}.farmer@agroguard.ai`;
   let user = db.prepare("SELECT * FROM users WHERE email = ?").get(email);
@@ -132,7 +139,7 @@ router.post("/social-demo", (req, res) => {
   }
 
   ensureStarterFarm(user.id, user.region || "Maharashtra");
-  const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "30d" });
+  const token = jwt.sign({ userId: user.id }, getJwtSecret(), { expiresIn: "24h" });
   res.json({ success: true, token, user });
 });
 

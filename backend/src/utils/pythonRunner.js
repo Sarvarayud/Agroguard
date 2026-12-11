@@ -14,7 +14,7 @@ export function resolvePythonBin() {
   return "python";
 }
 
-export function runPythonJson(relativeScriptPath, args = [], stdinPayload = null, timeoutMs = 15000) {
+export function runPythonJson(relativeScriptPath, args = [], stdinPayload = null, timeoutMs = 30000) {
   const scriptPath = path.resolve(__dirname, "../../..", relativeScriptPath);
   const pythonBin = resolvePythonBin();
 

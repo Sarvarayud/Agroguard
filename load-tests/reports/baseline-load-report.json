@@ -1,0 +1,140 @@
+{
+  "config": {
+    "baseUrl": "http://127.0.0.1:4000",
+    "virtualUsers": 100,
+    "durationSec": 60,
+    "thinkTimeMs": 200
+  },
+  "summary": {
+    "elapsedSec": 60.2,
+    "totalRequests": 29042,
+    "ok": 28226,
+    "fail": 816,
+    "errorRatePct": 2.81,
+    "rps": 482.4,
+    "latencyMs": {
+      "count": 29042,
+      "min": 0.3,
+      "avg": 5.32,
+      "p50": 3.96,
+      "p95": 12.63,
+      "p99": 23.53,
+      "max": 132.96
+    }
+  },
+  "endpoints": [
+    {
+      "endpoint": "GET /api/health",
+      "requests": 3629,
+      "ok": 3528,
+      "fail": 101,
+      "rps": 60.28,
+      "count": 3629,
+      "min": 0.3,
+      "avg": 4.82,
+      "p50": 3.44,
+      "p95": 12.09,
+      "p99": 22.86,
+      "max": 127.43
+    },
+    {
+      "endpoint": "GET /api/farm/overview",
+      "requests": 3631,
+      "ok": 3528,
+      "fail": 103,
+      "rps": 60.31,
+      "count": 3631,
+      "min": 0.71,
+      "avg": 5.56,
+      "p50": 4.17,
+      "p95": 13.33,
+      "p99": 23.91,
+      "max": 129.46
+    },
+    {
+      "endpoint": "GET /api/market/prices",
+      "requests": 3632,
+      "ok": 3530,
+      "fail": 102,
+      "rps": 60.33,
+      "count": 3632,
+      "min": 0.72,
+      "avg": 5.21,
+      "p50": 3.77,
+      "p95": 12.51,
+      "p99": 26.32,
+      "max": 130.35
+    },
+    {
+      "endpoint": "GET /api/alerts",
+      "requests": 3632,
+      "ok": 3529,
+      "fail": 103,
+      "rps": 60.33,
+      "count": 3632,
+      "min": 1.17,
+      "avg": 5.78,
+      "p50": 4.34,
+      "p95": 13.02,
+      "p99": 23.81,
+      "max": 132.96
+    },
+    {
+      "endpoint": "GET /api/schemes",
+      "requests": 3631,
+      "ok": 3528,
+      "fail": 103,
+      "rps": 60.31,
+      "count": 3631,
+      "min": 0.73,
+      "avg": 5.2,
+      "p50": 3.86,
+      "p95": 12.48,
+      "p99": 22.02,
+      "max": 101.99
+    },
+    {
+      "endpoint": "GET /api/expenses",
+      "requests": 3630,
+      "ok": 3529,
+      "fail": 101,
+      "rps": 60.3,
+      "count": 3630,
+      "min": 1.04,
+      "avg": 5.55,
+      "p50": 4.18,
+      "p95": 12.67,
+      "p99": 24,
+      "max": 103.34
+    },
+    {
+      "endpoint": "GET /api/stats",
+      "requests": 3629,
+      "ok": 3528,
+      "fail": 101,
+      "rps": 60.28,
+      "count": 3629,
+      "min": 0.7,
+      "avg": 5.52,
+      "p50": 4.16,
+      "p95": 12.89,
+      "p99": 23.52,
+      "max": 106.51
+    },
+    {
+      "endpoint": "GET /api/disease/dataset",
+      "requests": 3628,
+      "ok": 3526,
+      "fail": 102,
+      "rps": 60.26,
+      "count": 3628,
+      "min": 0.43,
+      "avg": 4.93,
+      "p50": 3.57,
+      "p95": 12.44,
+      "p99": 22.31,
+      "max": 127.6
+    }
+  ],
+  "timestamp": "2026-12-11T17:16:43.573Z"
+}

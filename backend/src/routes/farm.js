@@ -134,7 +134,7 @@ router.get("/activity", requireAuth, (req, res) => {
   const farm = ensureStarterFarm(req.user.id, req.user.region || "Maharashtra");
 
   const log = db
-    .prepare("SELECT * FROM activity_log WHERE farm_id = ? ORDER BY created_at DESC LIMIT 50")
+    .prepare("SELECT * FROM activity_log WHERE farm_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 50")
     .all(farm.id);
   res.json({ activity: log });
 });

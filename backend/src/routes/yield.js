@@ -151,7 +151,7 @@ router.post("/estimate", requireAuth, async (req, res) => {
 
 router.get("/history", requireAuth, (req, res) => {
   const rows = db
-    .prepare("SELECT * FROM yield_predictions WHERE user_id = ? ORDER BY created_at DESC LIMIT 25")
+    .prepare("SELECT * FROM yield_predictions WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 25")
     .all(req.user.id)
     .map((r) => ({
       ...r,

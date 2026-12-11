@@ -22,3 +22,6 @@ build/
 # OS & editor files
 .DS_Store
 Thumbs.db
+*-ci.log
+.tmp_ml_leaves/
+selenium-tests/test-leaf-sample.png

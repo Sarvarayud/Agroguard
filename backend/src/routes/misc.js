@@ -150,8 +150,13 @@ router.post("/location/detect", requireAuth, async (req, res) => {
 // GET /api/weather?lat=..&lon=..
 router.get("/weather", requireAuth, async (req, res) => {
   const regFallback = FARMING_REGIONS.find((r) => r.name === req.user.region) || FARMING_REGIONS[3];
-  const lat = req.query.lat ?? req.user.latitude ?? regFallback.lat;
-  const lon = req.query.lon ?? req.user.longitude ?? regFallback.lon;
+  const rawLat = req.query.lat ?? req.user.latitude ?? regFallback.lat;
+  const rawLon = req.query.lon ?? req.user.longitude ?? regFallback.lon;
+  const lat = Number(rawLat);
+  const lon = Number(rawLon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    return res.status(400).json({ error: "Invalid latitude or longitude coordinates" });
+  }
 
   try {
     const weatherUrl =

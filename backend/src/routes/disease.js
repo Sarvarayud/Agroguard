@@ -17,15 +17,28 @@ const dataset = JSON.parse(
   fs.readFileSync(path.join(__dirname, "../../dataset/crop_diseases.json"), "utf-8")
 );
 
+const ALLOWED_MIME_EXT = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
+
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadsDir),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || ".jpg") || ".jpg";
+    const ext = ALLOWED_MIME_EXT[file.mimetype] || ".jpg";
     cb(null, `leaf-${nanoid()}${ext}`);
   },
 });
 
-const upload = multer({ storage, limits: { fileSize: 8 * 1024 * 1024 } });
+const upload = multer({
+  storage,
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME_EXT[file.mimetype]) return cb(null, true);
+    cb(new Error("Only JPG, PNG, and WEBP image uploads are allowed."));
+  },
+});
 const router = Router();
 
 router.get("/dataset", (req, res) => {
@@ -208,7 +221,7 @@ router.post("/detect", requireAuth, upload.single("image"), async (req, res) => 
 
 router.get("/history", requireAuth, (req, res) => {
   const reports = db
-    .prepare("SELECT * FROM disease_reports WHERE user_id = ? ORDER BY created_at DESC LIMIT 50")
+    .prepare("SELECT * FROM disease_reports WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 50")
     .all(req.user.id);
   res.json({ reports });
 });
