@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Environment & Secrets (NEVER commit .env)
+.env
+backend/.env
+agroguard-ai/backend/.env
+
+# Local databases & runtime uploads
+*.sqlite
+*.db
+backend/uploads/
+
+# Build outputs
+dist/
+build/
+
+# OS & editor files
+.DS_Store
+Thumbs.db

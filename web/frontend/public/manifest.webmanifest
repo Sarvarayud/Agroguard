@@ -1,0 +1,16 @@
+{
+  "name": "AgroGuard AI - Smart Farming Platform",
+  "short_name": "AgroGuard AI",
+  "description": "AI crop disease detection, yield prediction, live weather, and seed marketplace.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8faf8",
+  "theme_color": "#27ae60",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

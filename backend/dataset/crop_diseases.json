@@ -1,0 +1,304 @@
+[
+  {
+    "id": "tomato_early_blight",
+    "crop": "Tomato",
+    "disease": "Early Blight",
+    "scientificName": "Alternaria solani",
+    "severityLevels": ["Low", "Medium", "High"],
+    "affectedArea": "Lower & middle leaves (18%–32%)",
+    "symptoms": [
+      "Dark concentric rings on lower, older leaves",
+      "Yellowing tissue surrounding leaf spots",
+      "Premature leaf drop starting from the bottom of the plant"
+    ],
+    "causes": "Warm, humid weather; overhead watering; poor air circulation between plants.",
+    "treatment": [
+      "Remove and destroy infected leaves immediately",
+      "Apply a copper-based or chlorothalonil fungicide every 7-10 days",
+      "Mulch soil to prevent spores splashing onto lower leaves"
+    ],
+    "prevention": [
+      "Water at the base of the plant, not the leaves",
+      "Space plants for airflow",
+      "Rotate crops on a 2-3 year cycle"
+    ],
+    "recommendedFertilizer": "Balanced NPK 19-19-19 + Potassium Sulphate (boosts foliage immunity)",
+    "recommendedPesticide": "Chlorothalonil 75% WP or Azoxystrobin 23% SC",
+    "nearbyStore": "Krishi Kendra Agri Inputs (1.8 km)",
+    "confidenceBand": [0.76, 0.96]
+  },
+  {
+    "id": "tomato_healthy",
+    "crop": "Tomato",
+    "disease": "Healthy",
+    "scientificName": null,
+    "severityLevels": ["None"],
+    "affectedArea": "0% (No visible infection)",
+    "symptoms": ["Uniform green color", "No lesions or wilting", "Firm stems"],
+    "causes": null,
+    "treatment": ["No treatment needed", "Continue regular monitoring"],
+    "prevention": ["Maintain consistent watering", "Balanced fertilization"],
+    "recommendedFertilizer": "Organic Vermicompost + Calcium Nitrate foliar spray",
+    "recommendedPesticide": "None required (Neem oil 300 ppm preventive spray optional)",
+    "nearbyStore": "Krishi Kendra Agri Inputs (1.8 km)",
+    "confidenceBand": [0.88, 0.99]
+  },
+  {
+    "id": "potato_late_blight",
+    "crop": "Potato",
+    "disease": "Late Blight",
+    "scientificName": "Phytophthora infestans",
+    "severityLevels": ["Medium", "High", "Critical"],
+    "affectedArea": "Leaves & stems (25%–45%)",
+    "symptoms": [
+      "Water-soaked dark green to brown blotches on leaves",
+      "White fuzzy mold on the underside of leaves in humid conditions",
+      "Rapid collapse of foliage within days"
+    ],
+    "causes": "Cool, wet weather with high humidity; infected seed tubers.",
+    "treatment": [
+      "Apply mancozeb or cymoxanil fungicide at first sign of symptoms",
+      "Remove and destroy infected plants — do not compost",
+      "Improve field drainage"
+    ],
+    "prevention": [
+      "Use certified disease-free seed potatoes",
+      "Avoid overhead irrigation in the evening",
+      "Destroy volunteer potato plants between seasons"
+    ],
+    "recommendedFertilizer": "NPK 12-32-16 + Potash top dressing",
+    "recommendedPesticide": "Mancozeb 75% WP or Metalaxyl + Mancozeb",
+    "nearbyStore": "GreenField Agro Supply (2.4 km)",
+    "confidenceBand": [0.74, 0.95]
+  },
+  {
+    "id": "wheat_leaf_rust",
+    "crop": "Wheat",
+    "disease": "Leaf Rust",
+    "scientificName": "Puccinia triticina",
+    "severityLevels": ["Low", "Medium", "High"],
+    "affectedArea": "Flag & upper leaves (15%–28%)",
+    "symptoms": [
+      "Small, round to oval orange-brown pustules on leaf surface",
+      "Pustules rupture releasing rust-colored spores",
+      "Reduced grain fill in severe cases"
+    ],
+    "causes": "Moderate temperatures (15-22°C) with dew or light rain; wind-borne spores.",
+    "treatment": [
+      "Apply triazole or strobilurin fungicide at early pustule stage",
+      "Time fungicide application before flag leaf emergence for best protection"
+    ],
+    "prevention": [
+      "Plant rust-resistant wheat varieties",
+      "Avoid excessive nitrogen fertilization",
+      "Monitor regional rust forecasts"
+    ],
+    "recommendedFertilizer": "Zinc-enriched Urea + Muriate of Potash",
+    "recommendedPesticide": "Propiconazole 25% EC or Tebuconazole 25.9% EC",
+    "nearbyStore": "Kisan Seva Kendra (3.1 km)",
+    "confidenceBand": [0.72, 0.94]
+  },
+  {
+    "id": "rice_blast",
+    "crop": "Rice",
+    "disease": "Rice Blast",
+    "scientificName": "Magnaporthe oryzae",
+    "severityLevels": ["Medium", "High", "Critical"],
+    "affectedArea": "Leaf blades & neck panicles (20%–38%)",
+    "symptoms": [
+      "Diamond-shaped lesions with gray centers and brown margins on leaves",
+      "Neck rot causing panicles to break and fall",
+      "Whitish to gray lesions on leaf collar"
+    ],
+    "causes": "High nitrogen levels, prolonged leaf wetness, dense planting.",
+    "treatment": [
+      "Apply tricyclazole or isoprothiolane fungicide",
+      "Drain and dry the field briefly to reduce humidity",
+      "Reduce nitrogen top-dressing during outbreak"
+    ],
+    "prevention": [
+      "Use blast-resistant rice varieties",
+      "Split nitrogen application across growth stages",
+      "Maintain proper plant spacing"
+    ],
+    "recommendedFertilizer": "Silicon-enriched Potash + Neem-coated Urea (low dose)",
+    "recommendedPesticide": "Tricyclazole 75% WP or Isoprothiolane 40% EC",
+    "nearbyStore": "Paddy Care Agro Center (2.0 km)",
+    "confidenceBand": [0.70, 0.93]
+  },
+  {
+    "id": "cotton_leaf_curl",
+    "crop": "Cotton",
+    "disease": "Leaf Curl Virus",
+    "scientificName": "Cotton leaf curl virus (CLCuV)",
+    "severityLevels": ["Medium", "High"],
+    "affectedArea": "Upper canopy & young shoots (22%–35%)",
+    "symptoms": [
+      "Upward or downward curling of leaves",
+      "Thickened, dark green veins",
+      "Stunted plant growth and reduced boll formation"
+    ],
+    "causes": "Transmitted by whitefly (Bemisia tabaci); spreads rapidly in warm weather.",
+    "treatment": [
+      "Control whitefly vectors promptly with targeted insecticides",
+      "Remove and destroy severely infected plants",
+      "Install yellow sticky traps at canopy height"
+    ],
+    "prevention": [
+      "Plant CLCuV-resistant cotton hybrids",
+      "Avoid planting near cucurbit crops hosting whitefly",
+      "Maintain field weed sanitation"
+    ],
+    "recommendedFertilizer": "Magnesium Sulphate + NPK 13-0-45 foliar feed",
+    "recommendedPesticide": "Imidacloprid 17.8% SL or Flonicamid 50% WG (for whitefly)",
+    "nearbyStore": "Kisan Seva Kendra (3.1 km)",
+    "confidenceBand": [0.70, 0.92]
+  },
+  {
+    "id": "corn_northern_blight",
+    "crop": "Corn",
+    "disease": "Northern Leaf Blight",
+    "scientificName": "Exserohilum turcicum",
+    "severityLevels": ["Low", "Medium", "High"],
+    "affectedArea": "Mid & lower foliage (18%–30%)",
+    "symptoms": [
+      "Long, cigar-shaped grayish-green to tan lesions on leaves",
+      "Lesions coalesce causing extensive leaf blighting",
+      "Reduced cob filling under humid conditions"
+    ],
+    "causes": "Cool to moderate temperatures with heavy dew and overcast skies.",
+    "treatment": [
+      "Apply azoxystrobin or propiconazole fungicide at early silking",
+      "Clear heavily infected lower leaves to improve airflow"
+    ],
+    "prevention": [
+      "Select resistant maize hybrids",
+      "Rotate corn with legumes or oilseeds",
+      "Incorporate crop residue after harvest"
+    ],
+    "recommendedFertilizer": "DAP + Zinc Sulphate + Potash",
+    "recommendedPesticide": "Azoxystrobin 18.2% + Difenoconazole 11.4% SC",
+    "nearbyStore": "GreenField Agro Supply (2.4 km)",
+    "confidenceBand": [0.72, 0.94]
+  },
+  {
+    "id": "banana_sigatoka",
+    "crop": "Banana",
+    "disease": "Black Sigatoka",
+    "scientificName": "Mycosphaerella fijiensis",
+    "severityLevels": ["Medium", "High"],
+    "affectedArea": "Leaf lamina & margins (24%–40%)",
+    "symptoms": [
+      "Tiny dark reddish-brown specks on lower leaf surface",
+      "Streaks elongate into dark brown-black necrotic patches",
+      "Premature ripening and reduced bunch weight"
+    ],
+    "causes": "High rainfall, warm tropical humidity, and poor field drainage.",
+    "treatment": [
+      "De-leaf severely affected older leaves and burn away from plantation",
+      "Spray systemic fungicide rotated with mineral oil"
+    ],
+    "prevention": [
+      "Maintain wide spacing and proper drainage channels",
+      "Remove suckers regularly to reduce canopy humidity"
+    ],
+    "recommendedFertilizer": "Potash-rich Banana Special + Boron micronutrient",
+    "recommendedPesticide": "Propiconazole 25% EC or Carbendazim + Mancozeb",
+    "nearbyStore": "Krishi Kendra Agri Inputs (1.8 km)",
+    "confidenceBand": [0.73, 0.94]
+  },
+  {
+    "id": "mango_anthracnose",
+    "crop": "Mango",
+    "disease": "Anthracnose",
+    "scientificName": "Colletotrichum gloeosporioides",
+    "severityLevels": ["Low", "Medium", "High"],
+    "affectedArea": "Young leaves, panicles & fruit skin (14%–26%)",
+    "symptoms": [
+      "Irregular dark brown to black sunken spots on leaves and panicles",
+      "Blossom blight causing flower drop",
+      "Black tear-stain lesions on ripening fruit"
+    ],
+    "causes": "Warm humid weather and unseasonal rains during flowering.",
+    "treatment": [
+      "Prune dead twigs and infected panicles after harvest",
+      "Spray copper oxychloride or carbendazim at panicle emergence"
+    ],
+    "prevention": [
+      "Open tree canopy via annual pruning",
+      "Avoid overhead irrigation during flowering"
+    ],
+    "recommendedFertilizer": "Organic Manure + NPK 10-10-20 + Boron",
+    "recommendedPesticide": "Copper Oxychloride 50% WP or Carbendazim 50% WP",
+    "nearbyStore": "Orchard Care Agri Mart (2.9 km)",
+    "confidenceBand": [0.72, 0.93]
+  },
+  {
+    "id": "chilli_leaf_curl",
+    "crop": "Chilli",
+    "disease": "Chilli Leaf Curl",
+    "scientificName": "Chilli leaf curl virus / Thrips complex",
+    "severityLevels": ["Medium", "High"],
+    "affectedArea": "Apical shoots & young leaves (20%–36%)",
+    "symptoms": [
+      "Upward boat-shaped curling of young leaves",
+      "Bronzing on lower leaf surface caused by thrips/mites",
+      "Stunted branching and flower drop"
+    ],
+    "causes": "Thrips, mites, and whitefly vectors during dry warm spells.",
+    "treatment": [
+      "Spray fipronil or spinosad alternating with wettable sulphur",
+      "Rogue out severely stunted plants early"
+    ],
+    "prevention": [
+      "Raise seedlings under 40-mesh insect-proof net",
+      "Plant border rows of maize as a barrier crop"
+    ],
+    "recommendedFertilizer": "Seaweed Extract + NPK 19-19-19 + Micronutrients",
+    "recommendedPesticide": "Spinosad 45% SC or Diafenthiuron 50% WP",
+    "nearbyStore": "Krishi Kendra Agri Inputs (1.8 km)",
+    "confidenceBand": [0.71, 0.94]
+  },
+  {
+    "id": "sugarcane_red_rot",
+    "crop": "Sugarcane",
+    "disease": "Red Rot",
+    "scientificName": "Colletotrichum falcatum",
+    "severityLevels": ["Medium", "High", "Critical"],
+    "affectedArea": "Stalk internodes & midrib (25%–42%)",
+    "symptoms": [
+      "Yellowing and drooping of upper crown leaves",
+      "Reddish lesions with white crossbands inside split cane stalks",
+      "Alcoholic sour odor from infected stalks"
+    ],
+    "causes": "Infected seed setts, waterlogging, and monocropping.",
+    "treatment": [
+      "Uproot and burn affected clumps completely",
+      "Drench soil around adjacent clumps with carbendazim"
+    ],
+    "prevention": [
+      "Treat seed setts with hot water or fungicide before planting",
+      "Avoid ratooning diseased fields and ensure drainage"
+    ],
+    "recommendedFertilizer": "Pressmud Compost + NPK 18-46-0 + Potash",
+    "recommendedPesticide": "Carbendazim 50% WP (sett dip & soil drench)",
+    "nearbyStore": "Kisan Seva Kendra (3.1 km)",
+    "confidenceBand": [0.71, 0.93]
+  },
+  {
+    "id": "spinach_healthy",
+    "crop": "Spinach",
+    "disease": "Healthy",
+    "scientificName": null,
+    "severityLevels": ["None"],
+    "affectedArea": "0% (No visible infection)",
+    "symptoms": ["Deep green uniform leaves", "No spotting or wilting"],
+    "causes": null,
+    "treatment": ["No treatment needed"],
+    "prevention": ["Maintain even soil moisture", "Monitor for downy mildew in cool damp weather"],
+    "recommendedFertilizer": "Compost Tea or Light Nitrogen foliar feed",
+    "recommendedPesticide": "None required",
+    "nearbyStore": "Krishi Kendra Agri Inputs (1.8 km)",
+    "confidenceBand": [0.87, 0.99]
+  }
+]

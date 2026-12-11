@@ -1,0 +1,25 @@
+{
+  "name": "agroguard-ai-backend",
+  "version": "1.0.0",
+  "description": "AgroGuard AI backend API - auth, farms, disease detection, weather, stats",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/db/seed.js",
+    "seed:marketplace": "node src/db/seedMarketplace.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "nanoid": "^5.0.7",
+    "nodemailer": "^10.6.6",
+    "sql.js": "^1.11.0",
+    "twilio": "^6.4.0"
+  }
+}

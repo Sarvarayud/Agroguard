@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-dark: #2E7D32;
+  --color-brand-green: #4CAF50;
+  --color-brand-bg: #F8FAF8;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #111827;
+  background: #F8FAF8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+html.dark {
+  color: #f3f4f6;
+  background: #0b140d;
+}
+
+html.dark body {
+  background: #0b140d;
+  color: #f3f4f6;
+}
+
+html.dark .bg-white,
+html.dark .agro-card {
+  background-color: #132016 !important;
+  border-color: #1f3323 !important;
+  color: #f3f4f6;
+}
+
+html.dark .bg-gray-50,
+html.dark .bg-\[\#f8faf8\],
+html.dark .bg-\[\#F8FAF8\] {
+  background-color: #0e1910 !important;
+}
+
+html.dark .text-gray-900,
+html.dark .text-gray-950,
+html.dark .text-gray-800 {
+  color: #f9fafb !important;
+}
+
+html.dark .text-gray-600,
+html.dark .text-gray-700,
+html.dark .text-gray-500 {
+  color: #9ca3af !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #1a2c1e !important;
+  border-color: #29422e !important;
+  color: #f3f4f6 !important;
+}
+
+html.dark .border-gray-100,
+html.dark .border-gray-200 {
+  border-color: #1f3323 !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+label {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.agro-card {
+  border-radius: 22px;
+  box-shadow: 0 10px 30px -12px rgba(46, 125, 50, 0.12);
+}
+
+.agro-glass {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html.dark .agro-glass {
+  background: rgba(19, 32, 22, 0.82);
+}
+
+@keyframes floatLeaf {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(4deg); }
+}
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-float-leaf {
+  animation: floatLeaf 2.8s ease-in-out infinite;
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.35s ease-out both;
+}
+
+@media print {
+  aside, nav, .no-print {
+    display: none !important;
+  }
+}

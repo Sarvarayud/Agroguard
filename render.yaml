@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: agroguard-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: 4000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PYTHON_BIN
+        value: python3

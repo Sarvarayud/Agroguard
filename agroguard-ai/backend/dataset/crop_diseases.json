@@ -1,0 +1,170 @@
+[
+  {
+    "id": "tomato_early_blight",
+    "crop": "Tomato",
+    "disease": "Early Blight",
+    "scientificName": "Alternaria solani",
+    "severityLevels": ["Low", "Medium", "High"],
+    "symptoms": [
+      "Dark concentric rings on lower, older leaves",
+      "Yellowing tissue surrounding leaf spots",
+      "Premature leaf drop starting from the bottom of the plant"
+    ],
+    "causes": "Warm, humid weather; overhead watering; poor air circulation between plants.",
+    "treatment": [
+      "Remove and destroy infected leaves immediately",
+      "Apply a copper-based or chlorothalonil fungicide every 7-10 days",
+      "Mulch soil to prevent spores splashing onto lower leaves",
+      "Rotate crops on a 2-3 year cycle away from tomato/potato family"
+    ],
+    "prevention": [
+      "Water at the base of the plant, not the leaves",
+      "Space plants for airflow",
+      "Choose resistant varieties where available"
+    ],
+    "confidenceBand": [0.72, 0.97]
+  },
+  {
+    "id": "tomato_healthy",
+    "crop": "Tomato",
+    "disease": "Healthy",
+    "scientificName": null,
+    "severityLevels": ["None"],
+    "symptoms": ["Uniform green color", "No lesions or wilting", "Firm stems"],
+    "causes": null,
+    "treatment": ["No treatment needed", "Continue regular monitoring"],
+    "prevention": ["Maintain consistent watering", "Balanced fertilization"],
+    "confidenceBand": [0.85, 0.99]
+  },
+  {
+    "id": "potato_late_blight",
+    "crop": "Potato",
+    "disease": "Late Blight",
+    "scientificName": "Phytophthora infestans",
+    "severityLevels": ["Medium", "High", "Critical"],
+    "symptoms": [
+      "Water-soaked dark green to brown blotches on leaves",
+      "White fuzzy mold on the underside of leaves in humid conditions",
+      "Rapid collapse of foliage within days"
+    ],
+    "causes": "Cool, wet weather (60-70°F) with high humidity; infected seed tubers.",
+    "treatment": [
+      "Apply fungicide (mancozeb or copper-based) at first sign of symptoms",
+      "Remove and destroy infected plants - do not compost",
+      "Improve field drainage"
+    ],
+    "prevention": [
+      "Use certified disease-free seed potatoes",
+      "Avoid overhead irrigation in the evening",
+      "Destroy volunteer potato plants between seasons"
+    ],
+    "confidenceBand": [0.70, 0.95]
+  },
+  {
+    "id": "wheat_leaf_rust",
+    "crop": "Wheat",
+    "disease": "Leaf Rust",
+    "scientificName": "Puccinia triticina",
+    "severityLevels": ["Low", "Medium", "High"],
+    "symptoms": [
+      "Small, round to oval orange-brown pustules on leaf surface",
+      "Pustules rupture releasing rust-colored spores",
+      "Reduced grain fill in severe cases"
+    ],
+    "causes": "Moderate temperatures (15-22°C) with dew or light rain; wind-borne spores.",
+    "treatment": [
+      "Apply triazole or strobilurin fungicide at early pustule stage",
+      "Time fungicide application before flag leaf emergence for best protection"
+    ],
+    "prevention": [
+      "Plant rust-resistant wheat varieties",
+      "Avoid excessive nitrogen fertilization",
+      "Monitor regional rust forecasts"
+    ],
+    "confidenceBand": [0.68, 0.94]
+  },
+  {
+    "id": "rice_blast",
+    "crop": "Rice",
+    "disease": "Rice Blast",
+    "scientificName": "Magnaporthe oryzae",
+    "severityLevels": ["Medium", "High", "Critical"],
+    "symptoms": [
+      "Diamond-shaped lesions with gray centers and brown margins on leaves",
+      "Neck rot causing panicles to break and fall",
+      "Whitish to gray lesions on leaf collar"
+    ],
+    "causes": "High nitrogen levels, prolonged leaf wetness, dense planting.",
+    "treatment": [
+      "Apply tricyclazole or isoprothiolane fungicide",
+      "Drain and dry the field briefly to reduce humidity",
+      "Reduce nitrogen top-dressing during outbreak"
+    ],
+    "prevention": [
+      "Use blast-resistant rice varieties",
+      "Balanced nitrogen application split across growth stages",
+      "Maintain proper plant spacing"
+    ],
+    "confidenceBand": [0.65, 0.93]
+  },
+  {
+    "id": "cotton_leaf_curl",
+    "crop": "Cotton",
+    "disease": "Leaf Curl Virus",
+    "scientificName": "Cotton leaf curl virus (CLCuV)",
+    "severityLevels": ["Medium", "High"],
+    "symptoms": [
+      "Upward or downward curling of leaves",
+      "Thickened, dark green veins",
+      "Stunted plant growth and reduced boll formation"
+    ],
+    "causes": "Transmitted by whitefly (Bemisia tabaci); spreads rapidly in warm weather.",
+    "treatment": [
+      "Control whitefly populations with recommended insecticides",
+      "Remove and destroy severely infected plants",
+      "Avoid planting near cucurbit crops that host whitefly"
+    ],
+    "prevention": [
+      "Plant CLCuV-resistant cotton varieties",
+      "Use yellow sticky traps to monitor whitefly",
+      "Maintain field sanitation"
+    ],
+    "confidenceBand": [0.66, 0.92]
+  },
+  {
+    "id": "spinach_healthy",
+    "crop": "Spinach",
+    "disease": "Healthy",
+    "scientificName": null,
+    "severityLevels": ["None"],
+    "symptoms": ["Deep green uniform leaves", "No spotting or wilting"],
+    "causes": null,
+    "treatment": ["No treatment needed"],
+    "prevention": ["Maintain even soil moisture", "Monitor for downy mildew in cool damp weather"],
+    "confidenceBand": [0.85, 0.99]
+  },
+  {
+    "id": "lettuce_downy_mildew",
+    "crop": "Lettuce",
+    "disease": "Downy Mildew",
+    "scientificName": "Bremia lactucae",
+    "severityLevels": ["Low", "Medium"],
+    "symptoms": [
+      "Pale yellow angular spots on upper leaf surface",
+      "White fuzzy growth on the underside of leaves",
+      "Low light and high humidity accelerate spread"
+    ],
+    "causes": "Cool, wet, low-light conditions; poor ventilation in dense plantings.",
+    "treatment": [
+      "Improve air circulation and reduce overhead watering",
+      "Apply an approved fungicide labeled for downy mildew",
+      "Remove affected leaves promptly"
+    ],
+    "prevention": [
+      "Increase spacing between plants",
+      "Use resistant lettuce cultivars",
+      "Avoid watering late in the day"
+    ],
+    "confidenceBand": [0.60, 0.90]
+  }
+]

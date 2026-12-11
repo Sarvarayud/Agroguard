@@ -1,0 +1,18 @@
+{
+  "model_type": "RandomForestClassifier (OpenCV HSV/Lesion Features)",
+  "classes": [
+    "banana_sigatoka",
+    "chilli_leaf_curl",
+    "corn_northern_blight",
+    "cotton_leaf_curl",
+    "mango_anthracnose",
+    "potato_late_blight",
+    "rice_blast",
+    "spinach_healthy",
+    "sugarcane_red_rot",
+    "tomato_early_blight",
+    "tomato_healthy",
+    "wheat_leaf_rust"
+  ],
+  "validation_accuracy": 0.8236
+}
