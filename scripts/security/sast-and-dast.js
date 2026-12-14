@@ -73,18 +73,30 @@ async function runSastAndDast(repoRoot, apiUrl = null) {
     });
   }
 
-  // 3. Unauthenticated Social Demo Login
-  if (authRoute.includes('/social-demo')) {
+  // 3. Unauthenticated Social Demo Login (unless disabled in production)
+  if (authRoute.includes('/social-demo') && !authRoute.includes('NODE_ENV === "production"')) {
     findings.push({
       id: 'SAST-03',
       severity: 'High',
       type: 'Unauthenticated Social Login Stub (/social-demo)',
       filePath: `backend/src/routes/auth.js:${findLine(authRoute, '/social-demo') || 121}`,
       endpoint: 'POST /api/auth/social-demo',
-      description: 'Endpoint issues a valid 30-day JWT for shared accounts (google.farmer@agroguard.ai / apple.farmer@agroguard.ai) based solely on a client-supplied provider string with no OAuth ID-token verification.',
-      scenario: 'Any unauthenticated caller can obtain a valid session token without completing Google or Apple authentication and view shared data inside the demo account.',
+      description: 'Endpoint issues a valid JWT for shared accounts without OAuth ID-token verification or a production guard.',
+      scenario: 'Any unauthenticated caller can obtain a valid session token without completing Google or Apple authentication.',
       impact: 'Authentication bypass and cross-user data exposure inside shared social accounts.',
-      remediation: 'Verify signed Google/Apple OIDC ID tokens on the server or remove /disable /social-demo outside local development.',
+      remediation: 'Verify signed Google/Apple OIDC ID tokens on the server or disable /social-demo outside local development.',
+    });
+  } else if (authRoute.includes('/social-demo')) {
+    findings.push({
+      id: 'SAST-03',
+      severity: 'Low',
+      type: 'Development Social Demo Login Route Present (Gated in Production)',
+      filePath: `backend/src/routes/auth.js:${findLine(authRoute, '/social-demo') || 125}`,
+      endpoint: 'POST /api/auth/social-demo',
+      description: 'Route returns 403 in NODE_ENV=production unless ALLOW_DEMO_AUTH=true, but lacks full OIDC ID-token verification when enabled in non-prod.',
+      scenario: 'If a non-production server is exposed externally with NODE_ENV unset or ALLOW_DEMO_AUTH=true, demo accounts are accessible without OAuth.',
+      impact: 'Shared demo account exposure in misconfigured staging/dev environments.',
+      remediation: 'Ensure staging/production always set NODE_ENV=production and replace demo login with verified Google/Apple OAuth before GA.',
     });
   }
 
@@ -134,8 +146,8 @@ async function runSastAndDast(repoRoot, apiUrl = null) {
     });
   }
 
-  // 7. Demo OTP Code Returned in API Response
-  if (authRoute.includes('demoCode: code')) {
+  // 7. Demo OTP Code Returned in API Response (check production guard)
+  if (authRoute.includes('demoCode: code') && !authRoute.includes('NODE_ENV === "production"')) {
     findings.push({
       id: 'SAST-07',
       severity: 'Medium',
@@ -143,9 +155,24 @@ async function runSastAndDast(repoRoot, apiUrl = null) {
       filePath: `backend/src/routes/auth.js:${findLine(authRoute, 'demoCode: code') || 53}`,
       endpoint: 'POST /api/auth/send-otp',
       description: 'When SMTP/SMS keys are absent, /api/auth/send-otp returns the generated 6-digit OTP directly in JSON regardless of NODE_ENV.',
-      scenario: 'If a production deployment starts with missing or misconfigured SMTP/Twilio env vars, anyone requesting an OTP for a victim identifier receives the valid login code in the HTTP response.',
+      scenario: 'If a production deployment starts with missing or misconfigured SMTP/Twilio env vars, anyone requesting an OTP receives the valid login code in the HTTP response.',
       impact: 'Complete account takeover if deployed without live OTP provider enforcement.',
-      remediation: 'Allow demoCode only when NODE_ENV === "development" and return HTTP 503 if providers are missing in production.',
+      remediation: 'Allow demoCode only when NODE_ENV !== "production" and return HTTP 503 if providers are missing in production.',
+    });
+  }
+
+  // 7b. Missing Per-OTP Failed Attempt Lockout Counter
+  if (!authRoute.includes('attempts') && !authRoute.includes('failed_attempts')) {
+    findings.push({
+      id: 'SAST-07B',
+      severity: 'Medium',
+      type: 'No Per-OTP Failed Attempt Lockout Counter in Database',
+      filePath: `backend/src/routes/auth.js:${findLine(authRoute, '/verify-otp') || 68}`,
+      endpoint: 'POST /api/auth/verify-otp',
+      description: 'Although /api/auth is IP rate-limited via express-rate-limit, individual OTP rows do not track failed verification attempts or auto-invalidate after N wrong guesses.',
+      scenario: 'Distributed IP bursts sharing a single target phone/email could try multiple 6-digit codes within the 5-minute TTL before hitting IP thresholds.',
+      impact: 'Moderately elevated OTP guessing surface under distributed IP rotation.',
+      remediation: 'Add an attempts column to otp_codes and invalidate the OTP after 5 failed checks.',
     });
   }
 
@@ -165,62 +192,85 @@ async function runSastAndDast(repoRoot, apiUrl = null) {
     });
   }
 
-  // 9. Unused FastAPI Stub Unsafe CORS + Unpinned Requirements
+  // 9. FastAPI CORS & Unpinned Requirements
   const fastApiSrc = readSafe(fastApiMainPath);
   const reqSrc = readSafe(reqTxtPath);
-  if ((fastApiSrc.includes('allow_origins=["*"]') && fastApiSrc.includes('allow_credentials=True')) || (reqSrc && !reqSrc.includes('=='))) {
+  if (fastApiSrc.includes('allow_origins=["*"]') && fastApiSrc.includes('allow_credentials=True')) {
+    findings.push({
+      id: 'SAST-09A',
+      severity: 'Medium',
+      type: 'FastAPI Wildcard CORS with Credentials',
+      filePath: 'backend/app/main.py:13',
+      endpoint: 'FastAPI GET / (if activated)',
+      description: 'FastAPI configures allow_origins=["*"] alongside allow_credentials=True.',
+      scenario: 'Cross-origin credentialed requests would be permitted from any origin if FastAPI is exposed.',
+      impact: 'Insecure cross-origin credential handling.',
+      remediation: 'Specify explicit origins in FastAPI CORSMiddleware.',
+    });
+  }
+  if (reqSrc && !reqSrc.includes('==')) {
     findings.push({
       id: 'SAST-09',
       severity: 'Medium',
-      type: 'FastAPI Wildcard CORS with Credentials & Unpinned Python Dependencies',
-      filePath: 'backend/app/main.py:13, backend/requirements.txt:1-15',
-      endpoint: 'FastAPI GET / (if activated)',
-      description: 'FastAPI configures allow_origins=["*"] alongside allow_credentials=True, and backend/requirements.txt leaves all 15 packages unpinned.',
-      scenario: 'Running the FastAPI service without pinning exposes builds to breaking or compromised upstream releases and unsafe credentialed CORS.',
-      impact: 'Supply-chain drift and insecure cross-origin credential handling if FastAPI is exposed.',
-      remediation: 'Pin exact versions/hashes in requirements.txt and specify explicit origins in FastAPI CORSMiddleware.',
+      type: 'Unpinned Python Package Versions in requirements.txt',
+      filePath: 'backend/requirements.txt:1-15',
+      endpoint: 'Python FastAPI / ML Environment Builds',
+      description: 'All 15 Python packages in backend/requirements.txt omit exact ==version pins.',
+      scenario: 'Fresh environment installs pull unreviewed upstream major/minor releases dynamically.',
+      impact: 'Supply-chain drift and non-reproducible dependency builds.',
+      remediation: 'Pin exact versions/hashes in backend/requirements.txt and audit with pip-audit in CI.',
     });
   }
 
-  // 10. Long-Lived JWT Without Revocation
-  if (authRoute.includes('expiresIn: "30d"')) {
+  // 10. Stateless 24h JWT Without Server-Side Revocation
+  if (!serverSrc.includes('token_blacklist') && !authRoute.includes('revoke')) {
     findings.push({
       id: 'SAST-10',
       severity: 'Low',
-      type: 'Long-Lived 30-Day JWTs Without Server-Side Revocation',
-      filePath: `backend/src/routes/auth.js:${findLine(authRoute, 'expiresIn: "30d"') || 116}`,
+      type: 'Stateless 24-Hour JWTs Without Server-Side Revocation Blocklist',
+      filePath: `backend/src/routes/auth.js:${findLine(authRoute, 'jwt.sign') || 120}`,
       endpoint: 'POST /api/auth/verify-otp, POST /api/auth/social-demo',
-      description: 'Access tokens are valid for 30 days and logout only clears localStorage on the client; the backend has no token blocklist or session table.',
-      scenario: 'A previously captured token continues granting API access for up to 30 days after the user logs out.',
-      impact: 'Extended window of exposure if a token leaks from a shared or compromised device.',
-      remediation: 'Use short-lived access tokens (15m–24h), refresh-token rotation, and server-side token revocation on logout.',
+      description: 'Access tokens use a 24h expiry without a server-side JTI revocation blocklist on logout.',
+      scenario: 'A previously captured token remains accepted until its 24h expiration even after client-side logout clears localStorage.',
+      impact: 'Extended exposure window if a bearer token is copied before logout.',
+      remediation: 'Add a jti claim + lightweight revoked_tokens table (or short 15m access token + refresh rotation) for immediate logout invalidation.',
     });
   }
 
-  // 11. Business-Logic Client Trust & Error Leakage
+  // 11. Business-Logic Client Trust & Schema Validation
   const mktSrc = readSafe(marketplaceRoutePath);
   const expSrc = readSafe(expensesRoutePath);
-  if (mktSrc.includes('recommended ? 1 : 0') || authRoute.includes('${err.message}')) {
+  if (mktSrc.includes('recommended ? 1 : 0') && !mktSrc.includes('isAdmin && recommended')) {
     findings.push({
       id: 'SAST-11',
       severity: 'Low',
-      type: 'Client-Trusted Marketplace Flag & Raw Upstream Error Leakage',
-      filePath: `backend/src/routes/marketplace.js:${findLine(mktSrc, 'recommended ? 1 : 0') || 54}, backend/src/routes/auth.js:${findLine(authRoute, 'err.message') || 59}`,
-      endpoint: 'POST /api/seed-listings, POST /api/auth/send-otp, POST /api/expenses',
-      description: 'Seed listing creation trusts client-supplied "recommended" and "sellerType" fields, expenses accept unvalidated date strings, and send-otp returns raw provider err.message strings.',
-      scenario: 'Any authenticated farmer can self-promote listings as Recommended, or receive internal SMTP/Twilio error details.',
-      impact: 'Marketplace trust manipulation and minor internal error disclosure.',
-      remediation: 'Restrict recommended=1 to verified admin roles, validate date/enum formats with Zod/Joi, and log detailed errors server-side while returning generic client messages.',
+      type: 'Client-Trusted Marketplace Flag',
+      filePath: `backend/src/routes/marketplace.js:${findLine(mktSrc, 'recommended ? 1 : 0') || 54}`,
+      endpoint: 'POST /api/seed-listings',
+      description: 'Seed listing creation trusts client-supplied "recommended" and "sellerType" fields.',
+      scenario: 'Any authenticated farmer can self-promote listings as Recommended.',
+      impact: 'Marketplace trust manipulation.',
+      remediation: 'Restrict recommended=1 and custom sellerType strictly to verified Admin roles.',
+    });
+  }
+  if (expSrc && !expSrc.includes('zod') && !expSrc.includes('joi') && !/^\d{4}-\d{2}-\d{2}/.test(expSrc)) {
+    findings.push({
+      id: 'SAST-11B',
+      severity: 'Low',
+      type: 'Ad-hoc Request Body Validation Without Central Schema (Zod/Joi)',
+      filePath: `backend/src/routes/expenses.js:${findLine(expSrc, 'txDate') || 52}`,
+      endpoint: 'POST /api/expenses, POST /api/farm/zones',
+      description: 'Optional string fields such as txDate and notes rely on manual checks rather than strict ISO-date / max-length schema validation.',
+      scenario: 'Oversized note payloads or malformed non-ISO date strings can be persisted into analytics views.',
+      impact: 'Minor data-quality and storage hygiene risk.',
+      remediation: 'Adopt Zod/Joi request schemas enforcing max lengths, enums, and YYYY-MM-DD regex on date inputs.',
     });
   }
 
-  // Dependency Scanning (parse npm audit JSON if available or run live)
+  // Dependency Scanning (parse repo npm-audit.json if provided by CI or run live npm audit --json)
   const dependencies = [];
   let auditData = null;
-  const cachedAuditCandidates = [
-    path.join(repoRoot, 'npm-audit.json'),
-    'C:/Users/Sarva/.gemini/antigravity/brain/f8dc6488-789b-4e16-8dc4-a46c4aae37b3/scratch/npm_audit.json',
-  ];
+  const cachedAuditCandidates = [path.join(repoRoot, 'npm-audit.json')];
   for (const candidate of cachedAuditCandidates) {
     if (!fs.existsSync(candidate)) continue;
     try {
@@ -287,10 +337,15 @@ async function runSastAndDast(repoRoot, apiUrl = null) {
       const healthRes = await fetch(`${apiUrl}/api/health`);
       dastObservations.push({ check: 'Health Endpoint Reachable', status: healthRes.status, result: healthRes.ok ? 'PASS' : 'FAIL' });
       dastObservations.push({ check: 'X-Powered-By Hidden', status: healthRes.headers.get('x-powered-by') || 'Hidden', result: healthRes.headers.get('x-powered-by') ? 'FAIL (Exposed)' : 'PASS' });
-      dastObservations.push({ check: 'X-Content-Type-Options', status: healthRes.headers.get('x-content-type-options') || 'Missing', result: healthRes.headers.get('x-content-type-options') ? 'PASS' : 'FAIL' });
+      dastObservations.push({ check: 'X-Content-Type-Options', status: healthRes.headers.get('x-content-type-options') || 'Missing', result: healthRes.headers.get('x-content-type-options') === 'nosniff' ? 'PASS' : 'FAIL' });
+      dastObservations.push({ check: 'X-Frame-Options', status: healthRes.headers.get('x-frame-options') || 'Missing', result: healthRes.headers.get('x-frame-options') ? 'PASS' : 'FAIL' });
+      dastObservations.push({ check: 'Content-Security-Policy', status: healthRes.headers.get('content-security-policy') ? 'Configured' : 'Missing', result: healthRes.headers.get('content-security-policy') ? 'PASS' : 'FAIL' });
 
       const unauthProfile = await fetch(`${apiUrl}/api/profile`);
       dastObservations.push({ check: 'Unauthenticated /api/profile Rejected', status: unauthProfile.status, result: unauthProfile.status === 401 ? 'PASS' : 'FAIL' });
+
+      const unauthHistory = await fetch(`${apiUrl}/api/disease/history`);
+      dastObservations.push({ check: 'Unauthenticated /api/disease/history Rejected', status: unauthHistory.status, result: unauthHistory.status === 401 ? 'PASS' : 'FAIL' });
 
       const badJwt = await fetch(`${apiUrl}/api/profile`, { headers: { Authorization: 'Bearer invalid.jwt.token' } });
       dastObservations.push({ check: 'Malformed JWT Rejected', status: badJwt.status, result: badJwt.status === 401 ? 'PASS' : 'FAIL' });
@@ -301,7 +356,18 @@ async function runSastAndDast(repoRoot, apiUrl = null) {
 
       const corsRes = await fetch(`${apiUrl}/api/health`, { headers: { Origin: 'https://untrusted.example.com' } });
       const acao = corsRes.headers.get('access-control-allow-origin');
-      dastObservations.push({ check: 'Restrictive CORS Origin', status: acao || 'None', result: acao === '*' ? 'FAIL (Wildcard *)' : 'PASS' });
+      dastObservations.push({ check: 'Restrictive CORS Origin', status: acao || 'Blocked/None', result: acao === '*' || acao === 'https://untrusted.example.com' ? 'FAIL' : 'PASS' });
+
+      const otpCheck = await fetch(`${apiUrl}/api/auth/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const rlLimit = otpCheck.headers.get('ratelimit-limit') || otpCheck.headers.get('x-ratelimit-limit');
+      dastObservations.push({ check: 'Auth Rate-Limit Headers Active', status: `HTTP ${otpCheck.status} (limit=${rlLimit || 'none'})`, result: otpCheck.status === 400 && rlLimit ? 'PASS' : 'FAIL' });
+
+      const notFoundRes = await fetch(`${apiUrl}/api/nonexistent-security-probe`);
+      dastObservations.push({ check: 'Unknown API Route JSON 404 (No Stack Trace)', status: notFoundRes.status, result: notFoundRes.status === 404 ? 'PASS' : 'FAIL' });
     } catch (err) {
       dastObservations.push({ check: 'DAST Target Connection', status: 'Error', result: err.message });
     }

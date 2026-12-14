@@ -1027,6 +1027,11 @@ async function runSuite() {
     await generateExcelReport(results, totalMs);
     const passed = results.filter((r) => r.status === 'PASS').length;
     const failed = results.length - passed;
+    if (failed > 0) {
+      results.filter((r) => r.status === 'FAIL').forEach((r) => {
+        console.error(`  [FAIL] ${r.id} (${r.module}) ${r.title} => ${r.actual}`);
+      });
+    }
     console.log(`\nSelenium E2E Suite Completed: ${results.length} total | ${passed} PASS | ${failed} FAIL (${(totalMs / 1000).toFixed(2)}s)`);
     console.log(`Excel Report Saved: ${REPORT_PATH}`);
     if (failed > 0) process.exitCode = 1;

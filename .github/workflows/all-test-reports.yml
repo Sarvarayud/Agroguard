@@ -62,20 +62,28 @@ jobs:
           node src/server.js > ../backend-ci.log 2>&1 &
           echo "BACKEND_PID=$!" >> "$GITHUB_ENV"
           cd ../web/frontend
-          npx vite --port 5173 --host 127.0.0.1 > ../../frontend-ci.log 2>&1 &
+          npx vite --port 5173 --host 0.0.0.0 > ../../frontend-ci.log 2>&1 &
           echo "FRONTEND_PID=$!" >> "$GITHUB_ENV"
           cd ../..
+          READY=0
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4000/api/health >/dev/null && curl -fsS http://127.0.0.1:5173 >/dev/null; then
               echo "Both servers ready!"
+              READY=1
               break
             fi
             sleep 1
           done
+          if [ "$READY" -ne 1 ]; then
+            echo "Servers failed to start:"
+            cat backend-ci.log || true
+            cat frontend-ci.log || true
+            exit 1
+          fi
 
       - name: Suite 01 — Selenium Web E2E Tests (333+ Cases -> Excel)
         env:
-          BASE_URL: http://localhost:5173
+          BASE_URL: http://127.0.0.1:5173
         run: |
           node selenium-tests/tests/login-tests.js
 

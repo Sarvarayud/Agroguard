@@ -153,16 +153,21 @@ async function main() {
     '',
     'Most Critical Risks',
     '',
-    ...topRisks.map((r, i) => `${i + 1}. **${r.type}** (${r.severity}) — \`${r.filePath}\`: ${r.remediation}`),
+    ...(topRisks.length
+      ? topRisks.map((r, i) => `${i + 1}. **${r.type}** (${r.severity}) — \`${r.filePath}\`: ${r.remediation}`)
+      : ['1. No Critical or High findings remain.']),
     '',
     'Overall Security Score',
     '',
     `**${score} / 100**`,
     '',
-    '### Immediate Action Plan',
-    '1. Run `npm audit fix` in `backend/` to resolve the Critical `proxy-addr` and High `body-parser` advisories.',
-    '2. Enforce a mandatory `JWT_SECRET` (fail fast if unset), add `express-rate-limit` + OTP lockout on `/api/auth/*`, and disable `/api/auth/social-demo` in production.',
-    '3. Add strict `multer` MIME/magic-byte validation on `/api/disease/detect`, install `helmet()`, and replace wildcard `cors()` with an explicit origin allowlist.',
+    '### Recommended Remediation Roadmap',
+    ...(topRisks.length
+      ? topRisks.map((r, i) => `${i + 1}. **${r.type}**: ${r.remediation}`)
+      : ['1. Maintain current security posture with scheduled dependency audits in CI.']),
+    ...(dastObservations.length
+      ? ['', '### Live Non-Destructive DAST Summary', `Verified **${dastObservations.filter((d) => d.result === 'PASS').length}/${dastObservations.length}** live API security checks passing against \`${apiUrl}\`.`]
+      : []),
   ];
   fs.writeFileSync(path.join(outDir, 'executive-summary.md'), execLines.join('\n'), 'utf8');
 
@@ -182,95 +187,78 @@ async function main() {
   ];
   fs.writeFileSync(path.join(outDir, 'dependency-report.md'), depLines.join('\n'), 'utf8');
 
-  // 4. endpoint-inventory.xlsx
-  const epWb = new ExcelJS.Workbook();
-  addStyledSheet(
-    epWb,
-    'Endpoint Inventory',
-    [
-      { header: 'Endpoint', key: 'endpoint', width: 32 },
-      { header: 'HTTP Method', key: 'method', width: 14 },
-      { header: 'Authentication Required', key: 'authRequired', width: 24 },
-      { header: 'Expected Roles', key: 'roles', width: 26 },
-      { header: 'Controller / File Path', key: 'controllerPath', width: 38 },
-    ],
-    endpoints
-  );
-  await epWb.xlsx.writeFile(path.join(outDir, 'endpoint-inventory.xlsx'));
+  function buildFourSheetWorkbook() {
+    const wb = new ExcelJS.Workbook();
+    addStyledSheet(
+      wb,
+      'Security Findings',
+      [
+        { header: 'ID', key: 'id', width: 11 },
+        { header: 'Severity', key: 'severity', width: 12 },
+        { header: 'Vulnerability Type', key: 'type', width: 38 },
+        { header: 'File Path', key: 'filePath', width: 36 },
+        { header: 'Endpoint', key: 'endpoint', width: 28 },
+        { header: 'Description', key: 'description', width: 46 },
+        { header: 'Exploitation Scenario', key: 'scenario', width: 42 },
+        { header: 'Impact', key: 'impact', width: 34 },
+        { header: 'Recommended Fix', key: 'remediation', width: 46 },
+      ],
+      findings,
+      'severity'
+    );
 
-  // 5. findings.xlsx (Required 4 sheets)
-  const fWb = new ExcelJS.Workbook();
+    addStyledSheet(
+      wb,
+      'Endpoint Inventory',
+      [
+        { header: 'Endpoint', key: 'endpoint', width: 32 },
+        { header: 'HTTP Method', key: 'method', width: 14 },
+        { header: 'Authentication Required', key: 'authRequired', width: 24 },
+        { header: 'Expected Roles', key: 'roles', width: 26 },
+        { header: 'Controller / File Path', key: 'controllerPath', width: 38 },
+      ],
+      endpoints
+    );
 
-  // Sheet 1: Security Findings
-  addStyledSheet(
-    fWb,
-    'Security Findings',
-    [
-      { header: 'ID', key: 'id', width: 11 },
-      { header: 'Severity', key: 'severity', width: 12 },
-      { header: 'Vulnerability Type', key: 'type', width: 38 },
-      { header: 'File Path', key: 'filePath', width: 36 },
-      { header: 'Endpoint', key: 'endpoint', width: 28 },
-      { header: 'Description', key: 'description', width: 46 },
-      { header: 'Exploitation Scenario', key: 'scenario', width: 42 },
-      { header: 'Impact', key: 'impact', width: 34 },
-      { header: 'Recommended Fix', key: 'remediation', width: 46 },
-    ],
-    findings,
-    'severity'
-  );
+    addStyledSheet(
+      wb,
+      'Dependency Vulnerabilities',
+      [
+        { header: 'ID', key: 'id', width: 10 },
+        { header: 'Package', key: 'package', width: 20 },
+        { header: 'Severity', key: 'severity', width: 12 },
+        { header: 'Vulnerable Range', key: 'range', width: 18 },
+        { header: 'Dependency Type', key: 'direct', width: 16 },
+        { header: 'Advisory', key: 'advisory', width: 52 },
+        { header: 'Fix Available', key: 'fixAvailable', width: 22 },
+      ],
+      dependencies,
+      'severity'
+    );
 
-  // Sheet 2: Endpoint Inventory
-  addStyledSheet(
-    fWb,
-    'Endpoint Inventory',
-    [
-      { header: 'Endpoint', key: 'endpoint', width: 32 },
-      { header: 'HTTP Method', key: 'method', width: 14 },
-      { header: 'Authentication Required', key: 'authRequired', width: 24 },
-      { header: 'Expected Roles', key: 'roles', width: 26 },
-      { header: 'Controller / File Path', key: 'controllerPath', width: 38 },
-    ],
-    endpoints
-  );
+    const riskWs = wb.addWorksheet('Risk Summary');
+    riskWs.columns = [
+      { header: 'Metric', key: 'metric', width: 32 },
+      { header: 'Count / Value', key: 'value', width: 20 },
+      { header: 'Notes', key: 'notes', width: 48 },
+    ];
+    const rHdr = riskWs.getRow(1);
+    rHdr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    rHdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A2F' } };
+    const lastFRow = findings.length + 1;
+    riskWs.addRow({ metric: 'Total Security Findings', value: { formula: `COUNTA('Security Findings'!A2:A${lastFRow})`, result: totalFindings }, notes: 'Combined SAST, DAST & Dependency advisories' });
+    riskWs.addRow({ metric: 'Critical', value: { formula: `COUNTIF('Security Findings'!B2:B${lastFRow},"Critical")`, result: counts.Critical }, notes: 'Blocks CI pipeline when > 0' });
+    riskWs.addRow({ metric: 'High', value: { formula: `COUNTIF('Security Findings'!B2:B${lastFRow},"High")`, result: counts.High }, notes: 'Prioritize fix before production deploy' });
+    riskWs.addRow({ metric: 'Medium', value: { formula: `COUNTIF('Security Findings'!B2:B${lastFRow},"Medium")`, result: counts.Medium }, notes: 'Harden headers, CORS & validation' });
+    riskWs.addRow({ metric: 'Low', value: { formula: `COUNTIF('Security Findings'!B2:B${lastFRow},"Low")`, result: counts.Low }, notes: 'Defense-in-depth improvements' });
+    riskWs.addRow({ metric: 'Discovered API Endpoints', value: endpoints.length, notes: 'Across Express + FastAPI files' });
+    riskWs.addRow({ metric: 'Overall Security Score (/100)', value: score, notes: 'Weighted severity score' });
+    return wb;
+  }
 
-  // Sheet 3: Dependency Vulnerabilities
-  addStyledSheet(
-    fWb,
-    'Dependency Vulnerabilities',
-    [
-      { header: 'ID', key: 'id', width: 10 },
-      { header: 'Package', key: 'package', width: 20 },
-      { header: 'Severity', key: 'severity', width: 12 },
-      { header: 'Vulnerable Range', key: 'range', width: 18 },
-      { header: 'Dependency Type', key: 'direct', width: 16 },
-      { header: 'Advisory', key: 'advisory', width: 52 },
-      { header: 'Fix Available', key: 'fixAvailable', width: 22 },
-    ],
-    dependencies,
-    'severity'
-  );
-
-  // Sheet 4: Risk Summary
-  const riskWs = fWb.addWorksheet('Risk Summary');
-  riskWs.columns = [
-    { header: 'Metric', key: 'metric', width: 32 },
-    { header: 'Count / Value', key: 'value', width: 20 },
-    { header: 'Notes', key: 'notes', width: 48 },
-  ];
-  const rHdr = riskWs.getRow(1);
-  rHdr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  rHdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A2F' } };
-  const lastFRow = findings.length + 1;
-  riskWs.addRow({ metric: 'Total Security Findings', value: { formula: `COUNTA('Security Findings'!A2:A${lastFRow})`, result: totalFindings }, notes: 'Combined SAST, DAST & Dependency advisories' });
-  riskWs.addRow({ metric: 'Critical', value: { formula: `COUNTIF('Security Findings'!B2:B${lastFRow},"Critical")`, result: counts.Critical }, notes: 'Blocks CI pipeline when > 0' });
-  riskWs.addRow({ metric: 'High', value: { formula: `COUNTIF('Security Findings'!B2:B${lastFRow},"High")`, result: counts.High }, notes: 'Prioritize fix before production deploy' });
-  riskWs.addRow({ metric: 'Medium', value: { formula: `COUNTIF('Security Findings'!B2:B${lastFRow},"Medium")`, result: counts.Medium }, notes: 'Harden headers, CORS & validation' });
-  riskWs.addRow({ metric: 'Low', value: { formula: `COUNTIF('Security Findings'!B2:B${lastFRow},"Low")`, result: counts.Low }, notes: 'Defense-in-depth improvements' });
-  riskWs.addRow({ metric: 'Discovered API Endpoints', value: endpoints.length, notes: 'Across Express + FastAPI files' });
-  riskWs.addRow({ metric: 'Overall Security Score (/100)', value: score, notes: 'Weighted severity score' });
-
-  await fWb.xlsx.writeFile(path.join(outDir, 'findings.xlsx'));
+  // 4. endpoint-inventory.xlsx & 5. findings.xlsx (both contain all 4 required sheets)
+  await buildFourSheetWorkbook().xlsx.writeFile(path.join(outDir, 'endpoint-inventory.xlsx'));
+  await buildFourSheetWorkbook().xlsx.writeFile(path.join(outDir, 'findings.xlsx'));
 
   console.log(`Generated reports in ${outDir}`);
   console.log(`Stack: ${stack.primaryStack.language} (${stack.primaryStack.framework}) | Endpoints: ${endpoints.length} | Findings: ${totalFindings} (C:${counts.Critical}, H:${counts.High}, M:${counts.Medium}, L:${counts.Low}) | Score: ${score}/100`);
