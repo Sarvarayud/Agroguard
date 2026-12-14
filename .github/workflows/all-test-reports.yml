@@ -85,7 +85,18 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:5173
         run: |
-          node selenium-tests/tests/login-tests.js
+          set +e
+          node selenium-tests/tests/login-tests.js > selenium-ci.log 2>&1
+          SEL_EXIT=$?
+          set -e
+          cat selenium-ci.log
+          if [ "$SEL_EXIT" -ne 0 ]; then
+            ERR_MSG=$(grep -E "\[FAIL\]|Fatal|Error:" selenium-ci.log | head -n 10 | tr '\n' ' ')
+            echo "::error::Selenium failed: ${ERR_MSG:-exit $SEL_EXIT}"
+            tail -n 30 backend-ci.log || true
+            tail -n 30 frontend-ci.log || true
+            exit "$SEL_EXIT"
+          fi
 
       - name: Suite 02 — REST API & ML Functional Tests (300+ Cases -> Excel)
         env:

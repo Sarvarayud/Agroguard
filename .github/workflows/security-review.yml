@@ -92,17 +92,23 @@ jobs:
         run: |
           mkdir -p "Vulnerability Test Results"
           if [ -z "$API_URL" ] && [ -f backend/package.json ]; then
-            cd backend && npm ci --ignore-scripts && PORT=4000 JWT_SECRET=ci-nonprod-check-secret node src/server.js &
+            (cd backend && npm ci --ignore-scripts)
+            (cd backend && PORT=4000 JWT_SECRET=ci-nonprod-check-secret node src/server.js > ../sec-backend.log 2>&1) &
             SERVER_PID=$!
-            sleep 3
-            cd ..
+            for i in $(seq 1 25); do
+              if curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1; then
+                echo "Security DAST backend target ready!"
+                break
+              fi
+              sleep 1
+            done
             export API_URL="http://127.0.0.1:4000"
           fi
           set +e
           node scripts/security/generate-reports.js --fail-on-critical
           AUDIT_EXIT=$?
           set -e
-          if [ -n "${SERVER_PID:-}" ]; then kill "$SERVER_PID" || true; fi
+          if [ -n "${SERVER_PID:-}" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
           exit $AUDIT_EXIT
 
       - name: Publish GitHub Actions Job Summary
