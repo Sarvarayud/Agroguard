@@ -112,7 +112,8 @@ router.post("/location/detect", requireAuth, async (req, res) => {
 
   try {
     const geoRes = await fetch(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&localityLanguage=en`
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&localityLanguage=en`,
+      { signal: AbortSignal.timeout(3500) }
     );
     if (geoRes.ok) {
       const geo = await geoRes.json();
@@ -168,8 +169,8 @@ router.get("/weather", requireAuth, async (req, res) => {
     const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=us_aqi`;
 
     const [apiRes, aqiRes] = await Promise.all([
-      fetch(weatherUrl),
-      fetch(aqiUrl).catch(() => null),
+      fetch(weatherUrl, { signal: AbortSignal.timeout(4000) }),
+      fetch(aqiUrl, { signal: AbortSignal.timeout(4000) }).catch(() => null),
     ]);
     if (!apiRes.ok) throw new Error(`Open-Meteo responded ${apiRes.status}`);
     const data = await apiRes.json();

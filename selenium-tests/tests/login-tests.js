@@ -841,7 +841,7 @@ async function runSuite() {
     await driver.get(`${BASE_URL}/weather`);
     for (const txt of ['Weather Dashboard', 'Hourly Forecast (Next 12 Hours)', '7-Day Forecast', 'Heat & Precipitation Radar Layer', 'Air Quality (AQI)', 'Rain Prob']) {
       await runCase('Weather & Alerts', `Weather page renders "${txt}"`, 'Inspect /weather', `${txt} visible`, async () => {
-        await waitText(txt);
+        await waitText(txt, 15000);
       });
     }
 
