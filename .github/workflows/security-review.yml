@@ -35,7 +35,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Detect Backend Technology Stack
         id: detect
@@ -78,7 +78,7 @@ jobs:
         run: |
           pip install pip-audit
           if [ -f backend/requirements.txt ]; then
-            pip-audit -r backend/requirements.txt
+            pip-audit -r backend/requirements.txt --progress-spinner=off
           fi
 
       - name: Start Backend & Run Non-Destructive DAST + Generate Reports
