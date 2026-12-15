@@ -1,0 +1,125 @@
+name: Selenium Web E2E Tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  selenium-e2e:
+    name: Selenium Web E2E Suite (>=300 Tests + Excel Report)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Google Chrome
+        uses: browser-actions/setup-chrome@latest
+
+      - name: Install backend, frontend, ML, and Selenium dependencies
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix web/frontend
+          npm ci --prefix selenium-tests
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Train Python ML models for Python 3.12 compatibility
+        run: |
+          python ai/disease_detection/train.py
+          python ai/yield_prediction/train.py
+
+      - name: Start isolated backend and Vite frontend servers
+        env:
+          NODE_ENV: test
+          PORT: "4000"
+          HOST: "127.0.0.1"
+          DB_PATH: /tmp/agroguard-selenium.sqlite
+          AUTH_RATE_LIMIT_MAX: "5000"
+          PYTHON_BIN: python
+        run: |
+          rm -f /tmp/agroguard-selenium.sqlite
+          node backend/src/server.js > /tmp/backend-selenium.log 2>&1 &
+          echo $! > /tmp/backend.pid
+          npx --prefix web/frontend vite --host 127.0.0.1 --port 5173 > /tmp/frontend-selenium.log 2>&1 &
+          echo $! > /tmp/frontend.pid
+
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1; do sleep 1; done'
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; do sleep 1; done'
+
+      - name: Run Selenium E2E Suite & generate Excel report
+        env:
+          BASE_URL: http://127.0.0.1:5173
+        run: node selenium-tests/tests/login-tests.js
+
+      - name: Verify >=300 test cases & publish GitHub Step Summary
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const ExcelJS = require("./selenium-tests/node_modules/exceljs");
+            (async () => {
+              const report = "selenium-tests/reports/AgroGuard_E2E_Test_Report.xlsx";
+              if (!fs.existsSync(report)) throw new Error("Missing Excel report: " + report);
+              const wb = new ExcelJS.Workbook();
+              await wb.xlsx.readFile(report);
+              const details = wb.getWorksheet("Test Case Details");
+              const total = details.rowCount - 1;
+              let passed = 0, failed = 0;
+              for (let r = 2; r <= details.rowCount; r++) {
+                const status = String(details.getRow(r).getCell(8).value || "");
+                if (status === "PASS") passed++;
+                else if (status === "FAIL") failed++;
+              }
+              const summary = [
+                "## Selenium Web E2E Test Results",
+                `- **Total Test Cases:** ${total}`,
+                `- **Passed:** ${passed}`,
+                `- **Failed:** ${failed}`,
+                `- **Excel Report:** \`${report}\``
+              ].join("\n");
+              if (process.env.GITHUB_STEP_SUMMARY) {
+                fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+              }
+              console.log(summary);
+              if (total < 300) throw new Error(`Expected >=300 test cases, found ${total}`);
+              if (failed > 0) throw new Error(`${failed} Selenium test(s) failed`);
+            })();
+          '
+
+      - name: Stop background servers
+        if: always()
+        run: |
+          for f in /tmp/backend.pid /tmp/frontend.pid; do
+            if [ -f "$f" ]; then
+              kill "$(cat "$f")" 2>/dev/null || true
+            fi
+          done
+
+      - name: Print server logs on failure
+        if: failure()
+        run: |
+          echo "=== Backend Log ==="
+          tail -n 100 /tmp/backend-selenium.log || true
+          echo "=== Frontend Log ==="
+          tail -n 100 /tmp/frontend-selenium.log || true
+
+      - name: Upload Selenium E2E Excel report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-e2e-excel-report
+          path: selenium-tests/reports/AgroGuard_E2E_Test_Report.xlsx
+          if-no-files-found: error

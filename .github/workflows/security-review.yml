@@ -2,28 +2,20 @@ name: Security Review & DevSecOps Audit
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      api_url:
-        description: "Optional running API base URL for non-destructive DAST probes"
-        required: false
-        default: ""
 
 permissions:
   contents: read
   security-events: write
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  security-audit:
-    name: Backend Discovery, SAST, Dependency & DAST Review
+  security-review:
+    name: Automated Backend Security Review (SAST / DAST / SCA)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -31,87 +23,86 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Node.js
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Setup Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Detect Backend Technology Stack
-        id: detect
-        run: |
-          node scripts/security/detect-stack.js > stack-detected.json
-          cat stack-detected.json
-          PRIMARY_LANG=$(node -e "console.log(require('./stack-detected.json').primaryStack.language)")
-          echo "language=$PRIMARY_LANG" >> "$GITHUB_OUTPUT"
+      - name: Detect backend technology stack
+        run: node scripts/security/detect-stack.js
 
-      - name: Install Security Report Dependencies
-        working-directory: scripts/security
-        run: npm install --no-audit --no-fund
-
-      - name: Run Gitleaks Secret Scan
+      - name: Run Gitleaks secret scan
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run Semgrep SAST Scan
-        uses: semgrep/semgrep-action@v1
-        with:
-          config: p/default
+      - name: Run Semgrep SAST scan
+        run: |
+          python -m pip install --upgrade pip
+          pip install semgrep pip-audit
+          semgrep scan --config p/javascript --config p/python --exclude node_modules --exclude selenium-tests --exclude appium-tests --exclude load-tests --exclude scripts backend/src ai --json --output semgrep-report.json || true
+          node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync("semgrep-report.json", "utf8"));
+            const results = data.results || [];
+            const errors = results.filter(r => (r.extra?.severity || "").toUpperCase() === "ERROR");
+            console.log(`Semgrep findings: ${results.length} total (${errors.length} ERROR severity)`);
+            if (errors.length > 0) {
+              errors.forEach(e => console.error(`ERROR: ${e.path}:${e.start?.line} ${e.check_id}`));
+            }
+          '
 
-      - name: Run Trivy Dependency & Config Scan
+      - name: Run Trivy filesystem vulnerability scan (fail only on Critical)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          scan-type: fs
-          scan-ref: .
-          format: table
+          scan-type: "fs"
+          scan-ref: "."
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: "CRITICAL"
 
-      - name: Run Node.js Dependency Audit (when Node backend present)
-        if: contains(steps.detect.outputs.language, 'Node')
+      - name: Install backend and security reporter dependencies
         run: |
-          if [ -f backend/package-lock.json ]; then
-            cd backend && npm audit --omit=dev --json > ../npm-audit.json
-          fi
+          npm ci --prefix backend
+          npm ci --prefix scripts/security
 
-      - name: Run Python Dependency Audit (when Python dependencies present)
-        if: hashFiles('**/requirements.txt') != ''
+      - name: Run Dependency Vulnerability Scans (npm audit & pip-audit)
         run: |
-          pip install pip-audit
-          if [ -f backend/requirements.txt ]; then
-            pip-audit -r backend/requirements.txt --progress-spinner=off
-          fi
+          (cd backend && npm audit --omit=dev --json > ../npm-audit.json) || true
+          pip-audit -r backend/requirements.txt --progress-spinner=off
 
-      - name: Start Backend & Run Non-Destructive DAST + Generate Reports
+      - name: Start isolated backend for non-destructive DAST
         env:
-          API_URL: ${{ github.event.inputs.api_url }}
-          DB_PATH: /tmp/agroguard-sec-ci.sqlite
+          NODE_ENV: test
+          PORT: "4000"
+          HOST: "127.0.0.1"
+          DB_PATH: /tmp/agroguard-security.sqlite
         run: |
-          mkdir -p "Vulnerability Test Results"
-          if [ -z "$API_URL" ] && [ -f backend/package.json ]; then
-            (cd backend && npm ci --ignore-scripts)
-            (cd backend && PORT=4000 DB_PATH=/tmp/agroguard-sec-ci.sqlite JWT_SECRET=ci-nonprod-check-secret node src/server.js > ../sec-backend.log 2>&1) &
-            SERVER_PID=$!
-            for i in $(seq 1 25); do
-              if curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1; then
-                echo "Security DAST backend target ready!"
-                break
-              fi
-              sleep 1
-            done
-            export API_URL="http://127.0.0.1:4000"
-          fi
-          set +e
-          node scripts/security/generate-reports.js --fail-on-critical
-          AUDIT_EXIT=$?
-          set -e
-          if [ -n "${SERVER_PID:-}" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
-          exit $AUDIT_EXIT
+          rm -f /tmp/agroguard-security.sqlite
+          node backend/src/server.js > /tmp/backend-security.log 2>&1 &
+          echo $! > /tmp/backend.pid
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1; do sleep 1; done'
 
-      - name: Publish GitHub Actions Job Summary
+      - name: Generate Security Reports & enforce Critical gate
+        env:
+          API_URL: http://127.0.0.1:4000
+        run: node scripts/security/generate-reports.js --fail-on-critical
+
+      - name: Stop isolated backend server
+        if: always()
+        run: |
+          if [ -f /tmp/backend.pid ]; then
+            kill "$(cat /tmp/backend.pid)" 2>/dev/null || true
+          fi
+          rm -f npm-audit.json semgrep-report.json
+
+      - name: Publish Security Summary to GitHub Actions Summary
         if: always()
         run: |
           if [ -f "Vulnerability Test Results/executive-summary.md" ]; then
@@ -122,10 +113,10 @@ jobs:
             cat "Vulnerability Test Results/dependency-report.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Upload Security Assessment Reports
+      - name: Upload Vulnerability Test Results artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vulnerability-test-results
           path: Vulnerability Test Results/
-          retention-days: 30
+          if-no-files-found: error

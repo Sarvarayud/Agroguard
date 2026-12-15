@@ -174,9 +174,6 @@ async function generateExcelReport(results, totalDurationMs) {
   });
 
   await wb.xlsx.writeFile(REPORT_PATH);
-  const unifiedDir = path.resolve(__dirname, '../../Test Reports');
-  if (!fs.existsSync(unifiedDir)) fs.mkdirSync(unifiedDir, { recursive: true });
-  await wb.xlsx.writeFile(path.join(unifiedDir, '01_Selenium_E2E_Tests.xlsx'));
 }
 
 async function runSuite() {
