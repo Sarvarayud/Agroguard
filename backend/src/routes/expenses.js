@@ -51,16 +51,29 @@ router.get("/", requireAuth, (req, res) => {
 router.post("/", requireAuth, (req, res) => {
   const { type, category, crop, amount, notes, txDate } = req.body;
   const numericAmount = Number(amount);
-  if (!type || !category || !numericAmount || numericAmount <= 0) {
-    return res.status(400).json({ error: "type, category, and positive amount are required" });
+  const cleanType = String(type || "").toLowerCase();
+  if (!["income", "expense"].includes(cleanType) || !category || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return res.status(400).json({ error: "valid type (income/expense), category, and positive amount are required" });
+  }
+  if (txDate !== undefined && txDate !== null && txDate !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(txDate))) {
+    return res.status(400).json({ error: "txDate must be formatted as YYYY-MM-DD" });
   }
 
   const id = nanoid();
-  const dateStr = txDate || new Date().toISOString().slice(0, 10);
+  const dateStr = txDate ? String(txDate) : new Date().toISOString().slice(0, 10);
   db.prepare(
     `INSERT INTO farm_transactions (id, user_id, type, category, crop, amount, notes, tx_date)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, req.user.id, type === "income" ? "income" : "expense", category, crop || "General", numericAmount, notes || null, dateStr);
+  ).run(
+    id,
+    req.user.id,
+    cleanType,
+    String(category).trim().slice(0, 80),
+    String(crop || "General").trim().slice(0, 60),
+    numericAmount,
+    notes ? String(notes).trim().slice(0, 300) : null,
+    dateStr
+  );
 
   const tx = db.prepare("SELECT * FROM farm_transactions WHERE id = ?").get(id);
   res.json({ success: true, transaction: tx });

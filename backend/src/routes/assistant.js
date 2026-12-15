@@ -13,6 +13,9 @@ router.post("/chat", requireAuth, async (req, res) => {
   }
 
   const q = String(message).trim();
+  if (q.length > 2000) {
+    return res.status(400).json({ error: "message must be 2000 characters or fewer" });
+  }
   const apiKey = process.env.GEMINI_API_KEY;
   const hasRealKey = Boolean(apiKey && apiKey !== "your_gemini_api_key_here");
 
@@ -35,7 +38,10 @@ Zones: ${zones.map((z) => `${z.name} (${z.crop}, ${z.health_pct}% health, ${z.di
 Last disease scan: ${lastReport ? `${lastReport.crop} - ${lastReport.disease_name} (${lastReport.severity})` : "None"}.
 Reply concisely in language code "${language}". Question: ${q}`;
 
-      const result = await model.generateContent(context);
+      const result = await Promise.race([
+        model.generateContent(context),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Gemini assistant timeout")), 8000)),
+      ]);
       const reply = result.response.text().trim();
       return res.json({ reply, source: "gemini" });
     } catch (err) {

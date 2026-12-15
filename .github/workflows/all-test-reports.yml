@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 25
     env:
       PYTHON_BIN: python3
+      DB_PATH: /tmp/agroguard-ci-test.sqlite
 
     steps:
       - name: Checkout repository
@@ -125,6 +126,10 @@ jobs:
         run: |
           node test-suites/05-ml-regression-tests.js
 
+      - name: Generate Consolidated Excel Summary Report
+        run: |
+          node test-suites/generate-consolidated-report.js
+
       - name: Stop background servers
         if: always()
         run: |
@@ -180,6 +185,7 @@ jobs:
         with:
           name: agroguard-all-5-test-reports-excel
           path: |
+            Test Reports/00_Consolidated_Test_Summary.xlsx
             Test Reports/01_Selenium_E2E_Tests.xlsx
             Test Reports/02_API_Functional_Tests.xlsx
             Test Reports/03_Security_Verification_Tests.xlsx

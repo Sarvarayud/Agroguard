@@ -1,5 +1,6 @@
 const { writeTestReportExcel } = require('./excel-helper');
 const path = require('path');
+const zlib = require('zlib');
 
 const API_BASE = process.env.API_BASE || 'http://127.0.0.1:4000';
 const OUTPUT_PATH = path.resolve(__dirname, '../Test Reports/02_API_Functional_Tests.xlsx');
@@ -58,11 +59,50 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-// 1x1 green leaf PNG binary
-const SAMPLE_LEAF_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADklEQVQI12Ng+M+AgwIAACMAAR0k5X4AAAAASUVORK5CYII=',
-  'base64'
-);
+// Valid 32x32 green leaf PNG binary
+function createValidLeafPng() {
+  const width = 32;
+  const height = 32;
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (width * 3 + 1);
+    raw[rowStart] = 0;
+    for (let x = 0; x < width; x++) {
+      const idx = rowStart + 1 + x * 3;
+      raw[idx] = 38;
+      raw[idx + 1] = 165;
+      raw[idx + 2] = 45;
+    }
+  }
+  const crc32 = (buf) => {
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) {
+      c ^= buf[i];
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length, 0);
+    const t = Buffer.from(type);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
+    return Buffer.concat([len, t, data, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+const SAMPLE_LEAF_PNG = createValidLeafPng();
 
 async function main() {
   const suiteStart = Date.now();
@@ -286,10 +326,10 @@ async function main() {
         const data = await res.json();
         const diag = data?.result;
         assert(
-          res.status === 200 && diag?.disease && Number(diag?.confidence) > 0,
-          `status=${res.status}`
+          res.status === 200 && data?.source === 'cv_ml_model' && diag?.disease && Number(diag?.confidence) > 0,
+          `status=${res.status} source=${data?.source}`
         );
-        return `${diag.disease} (${diag.confidence})`;
+        return `${diag.disease} (${diag.confidence}) [${data.source}]`;
       }
     );
   }
@@ -568,6 +608,16 @@ async function main() {
       return `${r.json.prices.length} mandi entries`;
     });
   }
+
+  await record('09 Extended Workflows', 'POST /api/disease/detect rejects empty payload cleanly', '{}', 'HTTP 400', '/api/disease/detect', async () => {
+    const r = await apiFetch('/api/disease/detect', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({}),
+    });
+    assert(r.status === 400, `status=${r.status}`);
+    return `HTTP 400 (${r.json?.error})`;
+  });
 
   for (const qcrop of crops) {
     await record('09 Extended Workflows', `GET /api/seed-listings?search=${qcrop}`, qcrop, 'HTTP 200 listings array', '/api/seed-listings', async () => {

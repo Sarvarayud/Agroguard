@@ -150,6 +150,28 @@ for dc in disease_crops:
         has_actionable = len(d_out.get("treatment", [])) >= 1 and len(d_out.get("prevention", [])) >= 1 and bool(d_out.get("nearbyStore"))
         add_res("04 CV Disease ML Matrix", f"Treatment & store advisory present: {dc} ({vname})", d_out["disease"], "treatment>=1 & store", f"store={d_out.get('nearbyStore')}", has_actionable, 0.2, "predict_disease")
 
+# 5. Edge-case Validation & Zero-Sensor Integrity (5 cases)
+try:
+    yield_mod.predict_yield("UnknownAlienCrop", 5.0)
+    add_res("05 ML Guardrails & Validation", "Unsupported crop raises ValueError", "UnknownAlienCrop", "ValueError", "No error", False, 0.2, "predict_yield")
+except ValueError as ve:
+    add_res("05 ML Guardrails & Validation", "Unsupported crop raises ValueError", "UnknownAlienCrop", "ValueError", str(ve), True, 0.2, "predict_yield")
+
+try:
+    yield_mod.predict_yield("Tomato", 0.0)
+    add_res("05 ML Guardrails & Validation", "Zero land area raises ValueError", "area=0.0", "ValueError", "No error", False, 0.2, "predict_yield")
+except ValueError as ve:
+    add_res("05 ML Guardrails & Validation", "Zero land area raises ValueError", "area=0.0", "ValueError", str(ve), True, 0.2, "predict_yield")
+
+try:
+    disease_mod.extract_leaf_features(b"corrupt-non-image-bytes")
+    add_res("05 ML Guardrails & Validation", "Corrupted leaf bytes raise ValueError", "garbage bytes", "ValueError", "No error", False, 0.2, "extract_leaf_features")
+except ValueError as ve:
+    add_res("05 ML Guardrails & Validation", "Corrupted leaf bytes raise ValueError", "garbage bytes", "ValueError", str(ve), True, 0.2, "extract_leaf_features")
+
+zero_rain = yield_mod.predict_yield("Cotton", 3.0, rainfall_mm=0.0, temperature_c=0.0)
+add_res("05 ML Guardrails & Validation", "Zero rainfall/temp sensor inputs execute cleanly", "rain=0.0, temp=0.0", "Valid positive output", f"{zero_rain['estimatedTotalYield']}t", zero_rain["estimatedTotalYield"] > 0, 1.0, "predict_yield")
+
 # Clean up synthetic pngs
 import shutil
 shutil.rmtree(tmp_dir, ignore_errors=True)

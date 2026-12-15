@@ -134,19 +134,21 @@ async function generateExcelReport(results, totalDurationMs) {
   // Sheet 2: Detailed Test Cases
   const details = wb.addWorksheet('Test Case Details');
   details.views = [{ state: 'frozen', ySplit: 1 }];
-  details.autoFilter = 'A1:J1';
+  details.autoFilter = 'A1:L1';
 
   details.columns = [
-    { header: 'Test ID', key: 'id', width: 11 },
-    { header: 'Module', key: 'module', width: 28 },
-    { header: 'Test Case Title', key: 'title', width: 38 },
+    { header: 'Test Case ID', key: 'id', width: 12 },
+    { header: 'Test Category', key: 'module', width: 28 },
+    { header: 'Test Description', key: 'title', width: 38 },
     { header: 'Input / Action', key: 'input', width: 32 },
     { header: 'Expected Result', key: 'expected', width: 34 },
     { header: 'Actual Result', key: 'actual', width: 38 },
-    { header: 'Status', key: 'status', width: 10 },
-    { header: 'Duration (ms)', key: 'durationMs', width: 14 },
+    { header: 'Pass/Fail Status', key: 'status', width: 14 },
+    { header: 'Execution Time (ms)', key: 'durationMs', width: 16 },
     { header: 'Page URL', key: 'url', width: 34 },
     { header: 'Executed At', key: 'timestamp', width: 22 },
+    { header: 'Error Details', key: 'errorDetails', width: 34 },
+    { header: 'Failure Reason', key: 'failureReason', width: 34 },
   ];
 
   const headerRow = details.getRow(1);
@@ -155,7 +157,12 @@ async function generateExcelReport(results, totalDurationMs) {
   headerRow.height = 24;
 
   results.forEach((r) => {
-    const row = details.addRow(r);
+    const rowData = {
+      ...r,
+      errorDetails: r.status === 'FAIL' ? r.actual : 'None',
+      failureReason: r.status === 'FAIL' ? `Expected "${r.expected}" but observed "${r.actual}"` : 'N/A',
+    };
+    const row = details.addRow(rowData);
     const statusCell = row.getCell('status');
     statusCell.font = { bold: true, color: { argb: r.status === 'PASS' ? 'FF1B5E20' : 'FFB71C1C' } };
     statusCell.fill = {
@@ -496,8 +503,9 @@ async function runSuite() {
       });
     }
 
-    // Wrong 6-digit OTP rejections via live backend (10 cases)
-    for (const wrongCode of ['000001', '000002', '111111', '222222', '333333', '444444', '555555', '666666', '777777', '888888']) {
+    // Wrong 6-digit OTP rejections & 5-attempt security lockout verification via live backend (10 cases)
+    const wrongBatch1 = ['000001', '000002', '111111', '222222'];
+    for (const wrongCode of wrongBatch1) {
       await runCase('OTP Verification Flow', `Backend rejects wrong OTP "${wrongCode}"`, `Submit ${wrongCode}`, 'Incorrect verification code error', async () => {
         const otpInput = await driver.findElement(By.css('input[placeholder="000000"]'));
         await setReactInput(otpInput, wrongCode);
@@ -505,6 +513,29 @@ async function runSuite() {
         await waitText('Incorrect verification code');
       });
     }
+    await runCase('OTP Verification Flow', 'Backend locks OTP after 5th wrong guess ("333333")', 'Submit 5th wrong OTP', 'Too many incorrect verification attempts', async () => {
+      const otpInput = await driver.findElement(By.css('input[placeholder="000000"]'));
+      await setReactInput(otpInput, '333333');
+      await driver.findElement(By.xpath("//button[contains(.,'Verify and continue')]")).click();
+      await waitText('Too many incorrect verification attempts');
+    });
+    await driver.findElement(By.xpath("//button[contains(.,'Resend OTP')]")).click();
+    await waitText('Real-time OTP:');
+    const wrongBatch2 = ['444444', '555555', '666666', '777777'];
+    for (const wrongCode of wrongBatch2) {
+      await runCase('OTP Verification Flow', `Backend rejects wrong OTP "${wrongCode}"`, `Submit ${wrongCode}`, 'Incorrect verification code error', async () => {
+        const otpInput = await driver.findElement(By.css('input[placeholder="000000"]'));
+        await setReactInput(otpInput, wrongCode);
+        await driver.findElement(By.xpath("//button[contains(.,'Verify and continue')]")).click();
+        await waitText('Incorrect verification code');
+      });
+    }
+    await runCase('OTP Verification Flow', 'Backend locks 2nd OTP after 5th wrong guess ("888888")', 'Submit 5th wrong OTP on fresh code', 'Too many incorrect verification attempts', async () => {
+      const otpInput = await driver.findElement(By.css('input[placeholder="000000"]'));
+      await setReactInput(otpInput, '888888');
+      await driver.findElement(By.xpath("//button[contains(.,'Verify and continue')]")).click();
+      await waitText('Too many incorrect verification attempts');
+    });
 
     await runCase('OTP Verification Flow', 'Resend OTP generates a fresh code', 'Click Resend OTP', 'New Real-time OTP displayed', async () => {
       await driver.findElement(By.xpath("//button[contains(.,'Resend OTP')]")).click();

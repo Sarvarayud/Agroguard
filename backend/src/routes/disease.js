@@ -80,6 +80,9 @@ const saveReport = (req, reportId, zoneId, entry, confidence, severity, original
 // POST /api/disease/detect
 router.post("/detect", requireAuth, upload.single("image"), async (req, res) => {
   const { sampleId, zoneId, crop } = req.body;
+  if (!req.file && !sampleId && !crop) {
+    return res.status(400).json({ error: "Provide an uploaded leaf image, sampleId, or crop name." });
+  }
   const reportId = nanoid();
   const apiKey = process.env.GEMINI_API_KEY;
   const hasRealKey = Boolean(apiKey && apiKey !== "your_gemini_api_key_here");
@@ -161,6 +164,10 @@ router.post("/detect", requireAuth, upload.single("image"), async (req, res) => 
           result: cvResult,
         });
       } catch (cvErr) {
+        if (String(cvErr.message || "").includes("Could not decode uploaded image")) {
+          try { fs.unlinkSync(req.file.path); } catch {}
+          return res.status(400).json({ error: "Uploaded file could not be decoded as a valid image." });
+        }
         console.warn("Local CV ML model failed, falling back to sample dataset:", cvErr.message);
       }
     }

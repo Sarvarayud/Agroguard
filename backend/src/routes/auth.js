@@ -87,6 +87,12 @@ router.post("/verify-otp", (req, res) => {
     return res.status(400).json({ error: "This code has expired. Please request a new one." });
   }
   if (record.code !== cleanCode) {
+    const nextAttempts = (record.attempts || 0) + 1;
+    if (nextAttempts >= 5) {
+      db.prepare(`UPDATE otp_codes SET attempts = ?, used = 1 WHERE id = ?`).run(nextAttempts, record.id);
+      return res.status(429).json({ error: "Too many incorrect verification attempts. Please request a new code." });
+    }
+    db.prepare(`UPDATE otp_codes SET attempts = ? WHERE id = ?`).run(nextAttempts, record.id);
     return res.status(400).json({ error: "Incorrect verification code. Please check and try again." });
   }
 

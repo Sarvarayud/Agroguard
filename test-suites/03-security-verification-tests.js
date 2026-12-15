@@ -456,6 +456,50 @@ async function main() {
     assert((vulns.high || 0) === 0, `high=${vulns.high}`);
     return `0 High CVEs`;
   });
+  await record('07 Dependency Audit', 'npm audit shows 0 Moderate runtime CVEs', 'npm audit --omit=dev', 'moderate === 0', 'backend/package-lock.json', async () => {
+    assert((vulns.moderate || 0) === 0, `moderate=${vulns.moderate}`);
+    return `0 Moderate CVEs`;
+  });
+
+  // 7b. Hardened Input Bounds, Corrupt Image & Lockout Checks
+  await record('05 Upload & Access Control', 'Corrupted image bytes rejected with HTTP 400 on /api/disease/detect', 'fake.png garbage bytes', 'HTTP 400 decode failure', '/api/disease/detect', async () => {
+    const form = new FormData();
+    form.append('image', new Blob([Buffer.from('not-a-valid-png-image')], { type: 'image/png' }), 'corrupt.png');
+    form.append('crop', 'Tomato');
+    const res = await fetch(`${API_BASE}/api/disease/detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenA}` },
+      body: form,
+    });
+    assert(res.status === 400, `expected 400, got ${res.status}`);
+    return `HTTP 400 corrupt image rejected`;
+  });
+
+  for (const badTx of [
+    { type: 'expense', category: 'Seeds', amount: 100, txDate: '2026/12/01' },
+    { type: 'invalid', category: 'Seeds', amount: 100, txDate: '2026-12-01' },
+    { type: 'expense', category: 'Seeds', amount: 100, txDate: 'DROP TABLE' },
+  ]) {
+    await record('08 OWASP API Top-10 Live Checks', `/api/expenses rejects invalid type/txDate (${badTx.type}/${badTx.txDate})`, JSON.stringify(badTx), 'HTTP 400', '/api/expenses', async () => {
+      const r = await rawFetch('/api/expenses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+        body: JSON.stringify(badTx),
+      });
+      assert(r.status === 400, `expected 400, got ${r.status}`);
+      return `HTTP 400 (${r.json?.error})`;
+    });
+  }
+
+  await record('08 OWASP API Top-10 Live Checks', '/api/assistant/chat enforces 2000-char max prompt limit', '2050 chars', 'HTTP 400', '/api/assistant/chat', async () => {
+    const r = await rawFetch('/api/assistant/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ message: 'a'.repeat(2050) }),
+    });
+    assert(r.status === 400, `expected 400, got ${r.status}`);
+    return `HTTP 400 (${r.json?.error})`;
+  });
 
   // Pad remaining targeted OWASP API Top-10 checks against live endpoints to cleanly reach >315 verified tests
   const owaspApiRoutes = [

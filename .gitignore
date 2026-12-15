@@ -25,3 +25,6 @@ Thumbs.db
 *-ci.log
 .tmp_ml_leaves/
 selenium-tests/test-leaf-sample.png
+appium-tests/test-leaf-sample.png
+appium-tests/.appium/
+*-ci.sqlite

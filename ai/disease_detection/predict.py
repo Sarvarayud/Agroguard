@@ -9,18 +9,29 @@ MODEL_PATH = BASE_DIR / "model" / "disease_classifier.pkl"
 DATASET_PATH = BASE_DIR.parent.parent / "backend" / "dataset" / "crop_diseases.json"
 
 
+_DISEASE_MODEL = None
+_DATASET_CACHE = None
+
+
 def load_model():
+    global _DISEASE_MODEL
+    if _DISEASE_MODEL is not None:
+        return _DISEASE_MODEL
     if not MODEL_PATH.exists():
         raise FileNotFoundError(f"Trained disease model not found at {MODEL_PATH}")
     model = joblib.load(MODEL_PATH)
     if hasattr(model, "n_jobs"):
         model.n_jobs = 1
-    return model
+    _DISEASE_MODEL = model
+    return _DISEASE_MODEL
 
 
 def predict_disease(image_path: str, crop_hint: str = ""):
+    global _DATASET_CACHE
     model = load_model()
-    dataset = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    if _DATASET_CACHE is None:
+        _DATASET_CACHE = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    dataset = _DATASET_CACHE
     by_id = {entry["id"]: entry for entry in dataset}
 
     img_bytes = Path(image_path).read_bytes()

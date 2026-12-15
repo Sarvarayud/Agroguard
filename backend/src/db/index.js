@@ -4,7 +4,10 @@ import { fileURLToPath } from "url";
 import fs from "fs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dbPath = path.join(__dirname, "agroguard.sqlite");
+const dbPath = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(__dirname, "agroguard.sqlite");
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 const SQL = await initSqlJs();
 
@@ -13,6 +16,7 @@ if (fs.existsSync(dbPath)) {
   filebuffer = fs.readFileSync(dbPath);
 }
 const _db = new SQL.Database(filebuffer);
+_db.run("PRAGMA foreign_keys = ON;");
 
 function cleanParams(params) {
   return params.map((p) => (p === undefined ? null : p));
@@ -24,7 +28,22 @@ function persist() {
 }
 
 export const db = {
-  pragma: () => {},
+  dbPath,
+  pragma: (stmt) => {
+    _db.run(`PRAGMA ${stmt};`);
+  },
+  transaction: (fn) => {
+    _db.run("BEGIN TRANSACTION;");
+    try {
+      const out = fn();
+      _db.run("COMMIT;");
+      persist();
+      return out;
+    } catch (err) {
+      try { _db.run("ROLLBACK;"); } catch {}
+      throw err;
+    }
+  },
   exec: (sql) => {
     _db.run(sql);
     persist();
@@ -84,7 +103,8 @@ CREATE TABLE IF NOT EXISTS otp_codes (
   code TEXT NOT NULL,
   purpose TEXT DEFAULT 'login',
   expires_at TEXT NOT NULL,
-  used INTEGER DEFAULT 0
+  used INTEGER DEFAULT 0,
+  attempts INTEGER DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS farms (
@@ -255,6 +275,7 @@ ensureColumn("disease_reports", "source", "TEXT DEFAULT 'mock'");
 ensureColumn("yield_predictions", "season", "TEXT DEFAULT 'Kharif'");
 ensureColumn("yield_predictions", "expected_profit", "REAL DEFAULT 0");
 ensureColumn("yield_predictions", "harvest_date", "TEXT");
+ensureColumn("otp_codes", "attempts", "INTEGER DEFAULT 0");
 
 persist();
 

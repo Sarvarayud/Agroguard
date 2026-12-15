@@ -82,7 +82,14 @@ router.post("/zones", requireAuth, (req, res) => {
   if (!name || !crop) return res.status(400).json({ error: "Zone name and crop are required" });
 
   const farm = ensureStarterFarm(req.user.id, req.user.region || "Maharashtra");
-  const health = Math.max(0, Math.min(100, Number(healthPct) || 85));
+  const clamp = (val, min, max, fallback) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  const health = clamp(healthPct, 0, 100, 85);
+  const safeMoisture = clamp(moisture, 0, 100, 65);
+  const safeTemp = clamp(temperature, -20, 65, 27);
+  const safeHumidity = clamp(humidity, 0, 100, 65);
   const status = health >= 85 ? "Healthy" : health >= 68 ? "Good" : "Needs Attention";
   const diseaseRisk = health >= 80 ? "Low" : health >= 65 ? "Medium" : "High";
 
@@ -93,15 +100,15 @@ router.post("/zones", requireAuth, (req, res) => {
   ).run(
     id,
     farm.id,
-    String(name).trim(),
-    String(crop).trim(),
+    String(name).trim().slice(0, 80),
+    String(crop).trim().slice(0, 60),
     status,
     health,
-    Number(temperature) || 27,
-    Number(humidity) || 65,
-    Number(moisture) || 65,
+    safeTemp,
+    safeHumidity,
+    safeMoisture,
     diseaseRisk,
-    note?.trim() || `${crop} monitoring active`
+    note?.trim().slice(0, 300) || `${String(crop).trim().slice(0, 40)} monitoring active`
   );
 
   const zone = db.prepare("SELECT * FROM zones WHERE id = ?").get(id);

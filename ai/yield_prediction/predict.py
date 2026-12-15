@@ -74,7 +74,14 @@ SEASON_NORMALIZE = {
 }
 
 
+_YIELD_MODEL = None
+_META_CACHE = None
+
+
 def load_yield_model():
+    global _YIELD_MODEL
+    if _YIELD_MODEL is not None:
+        return _YIELD_MODEL
     if not MODEL_PATH.exists():
         raise FileNotFoundError(f"Trained yield model not found at {MODEL_PATH}")
     model = joblib.load(MODEL_PATH)
@@ -82,7 +89,8 @@ def load_yield_model():
         model.named_steps["regressor"].n_jobs = 1
     elif hasattr(model, "n_jobs"):
         model.n_jobs = 1
-    return model
+    _YIELD_MODEL = model
+    return _YIELD_MODEL
 
 
 def predict_yield(
@@ -106,6 +114,10 @@ def predict_yield(
     season_clean = SEASON_NORMALIZE.get(str(season).strip().lower(), "Kharif")
 
     area_val = float(area)
+    if area_val <= 0:
+        raise ValueError("area must be greater than 0")
+    if crop_clean not in CROP_BASELINE_PER_HA:
+        raise ValueError(f"Unsupported crop: {crop_clean}")
     area_hectares = area_val * 0.404686 if area_unit.lower().startswith("acre") else area_val
 
     sample = pd.DataFrame(
@@ -191,8 +203,8 @@ if __name__ == "__main__":
         irrigation=payload.get("irrigation", "Drip"),
         fertilizer=payload.get("fertilizer", "Moderate"),
         season=payload.get("season", "Kharif"),
-        rainfall_mm=payload.get("rainfallMm") or 650.0,
-        temperature_c=payload.get("temperatureC") or 26.0,
+        rainfall_mm=650.0 if payload.get("rainfallMm") is None else float(payload.get("rainfallMm")),
+        temperature_c=26.0 if payload.get("temperatureC") is None else float(payload.get("temperatureC")),
         area_unit=payload.get("areaUnit", "Acres"),
     )
     print(json.dumps(res))

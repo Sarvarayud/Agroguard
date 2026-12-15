@@ -83,18 +83,20 @@ async function writeTestReportExcel({ suiteTitle, targetUrl, outputPath, results
 
   const details = wb.addWorksheet('Test Case Details');
   details.views = [{ state: 'frozen', ySplit: 1 }];
-  details.autoFilter = 'A1:J1';
+  details.autoFilter = 'A1:L1';
   details.columns = [
-    { header: 'Test ID', key: 'id', width: 11 },
-    { header: 'Module', key: 'module', width: 28 },
-    { header: 'Test Case Title', key: 'title', width: 42 },
-    { header: 'Input / Action', key: 'input', width: 34 },
+    { header: 'Test Case ID', key: 'id', width: 12 },
+    { header: 'Test Category', key: 'module', width: 28 },
+    { header: 'Test Description', key: 'title', width: 42 },
+    { header: 'Input / Action', key: 'input', width: 32 },
     { header: 'Expected Result', key: 'expected', width: 34 },
     { header: 'Actual Result', key: 'actual', width: 40 },
-    { header: 'Status', key: 'status', width: 10 },
-    { header: 'Duration (ms)', key: 'durationMs', width: 14 },
-    { header: 'Target / Endpoint', key: 'target', width: 34 },
+    { header: 'Pass/Fail Status', key: 'status', width: 14 },
+    { header: 'Execution Time (ms)', key: 'durationMs', width: 16 },
+    { header: 'Target / Endpoint', key: 'target', width: 32 },
     { header: 'Executed At', key: 'timestamp', width: 24 },
+    { header: 'Error Details', key: 'errorDetails', width: 34 },
+    { header: 'Failure Reason', key: 'failureReason', width: 34 },
   ];
 
   const headerRow = details.getRow(1);
@@ -103,7 +105,12 @@ async function writeTestReportExcel({ suiteTitle, targetUrl, outputPath, results
   headerRow.height = 24;
 
   results.forEach((r) => {
-    const row = details.addRow(r);
+    const rowData = {
+      ...r,
+      errorDetails: r.status === 'FAIL' ? (r.errorDetails || r.actual) : 'None',
+      failureReason: r.status === 'FAIL' ? (r.failureReason || `Expected "${r.expected}" but observed "${r.actual}"`) : 'N/A',
+    };
+    const row = details.addRow(rowData);
     const cell = row.getCell('status');
     cell.font = { bold: true, color: { argb: r.status === 'PASS' ? 'FF1B5E20' : 'FFB71C1C' } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: r.status === 'PASS' ? 'FFE8F5E9' : 'FFFFEBEE' } };
