@@ -48,13 +48,21 @@ jobs:
           HOST: "127.0.0.1"
           DB_PATH: /tmp/agroguard-appium.sqlite
           AUTH_RATE_LIMIT_MAX: "5000"
+          JWT_SECRET: ci-agroguard-appium-secret-2026
           PYTHON_BIN: python
         run: |
           rm -f /tmp/agroguard-appium.sqlite
-          node backend/src/server.js > /tmp/backend-appium.log 2>&1 &
+          pushd backend >/dev/null
+          node src/db/seed.js || true
+          node src/db/seedMarketplace.js || true
+          node src/server.js > /tmp/backend-appium.log 2>&1 &
           echo $! > /tmp/backend.pid
-          npx --prefix web/frontend vite --host 127.0.0.1 --port 5173 > /tmp/frontend-appium.log 2>&1 &
+          popd >/dev/null
+
+          pushd web/frontend >/dev/null
+          npx vite --host 127.0.0.1 --port 5173 > /tmp/frontend-appium.log 2>&1 &
           echo $! > /tmp/frontend.pid
+          popd >/dev/null
 
           timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1; do sleep 1; done'
           timeout 60 bash -c 'until curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; do sleep 1; done'

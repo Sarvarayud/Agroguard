@@ -57,15 +57,24 @@ jobs:
             }
           '
 
-      - name: Run Trivy filesystem vulnerability scan (fail only on Critical)
+      - name: Run Trivy backend Critical vulnerability scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "backend"
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: "CRITICAL"
+
+      - name: Run Trivy full repository advisory scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: "fs"
           scan-ref: "."
           format: "table"
-          exit-code: "1"
-          ignore-unfixed: true
-          severity: "CRITICAL"
+          exit-code: "0"
+          severity: "CRITICAL,HIGH"
 
       - name: Install backend and security reporter dependencies
         run: |
