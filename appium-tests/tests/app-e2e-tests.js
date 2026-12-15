@@ -599,6 +599,7 @@ async function runSuite() {
 
     await runCase('Mobile OTP Verification', 'Resend OTP generates fresh code', 'Tap Resend OTP', 'Real-time OTP refreshed', async () => {
       await safeTap("//button[contains(.,'Resend OTP')]");
+      await browser.waitUntil(async () => !(await bodyText()).toLowerCase().includes('too many incorrect'), { timeout: 5000 });
       await waitText('Real-time OTP:');
     });
     await runCase('Mobile OTP Verification', 'Auto-fill populates 6-digit OTP input', 'Tap Auto-fill', '6 numeric digits filled', async () => {

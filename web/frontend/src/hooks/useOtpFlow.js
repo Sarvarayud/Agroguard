@@ -23,6 +23,8 @@ export function useOtpFlow() {
 
   const sendOtp = async (identifier) => {
     setError('');
+    setDemoCode('');
+    setStatusMessage('');
     setLoading(true);
     try {
       const clean = identifier.trim();

@@ -539,6 +539,7 @@ async function runSuite() {
 
     await runCase('OTP Verification Flow', 'Resend OTP generates a fresh code', 'Click Resend OTP', 'New Real-time OTP displayed', async () => {
       await driver.findElement(By.xpath("//button[contains(.,'Resend OTP')]")).click();
+      await driver.wait(async () => !(await bodyText()).toLowerCase().includes('too many incorrect'), 5000);
       await waitText('Real-time OTP:');
     });
     await runCase('OTP Verification Flow', 'Auto-fill populates exact 6-digit code', 'Click Auto-fill', 'Input has 6 numeric digits', async () => {
