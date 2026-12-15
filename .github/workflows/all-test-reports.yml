@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   run-all-5-test-suites:
     name: Run All 5 Suites (300+ Cases Each) & Export 5 Excel Reports
@@ -23,15 +27,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
-      - name: Setup Python 3.11
+      - name: Setup Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Setup Chrome for Selenium E2E
         uses: browser-actions/setup-chrome@latest
@@ -39,7 +43,7 @@ jobs:
       - name: Install Python ML dependencies & warm up models
         run: |
           python3 -m pip install --upgrade pip
-          pip install scikit-learn joblib pandas numpy opencv-python-headless
+          pip install -r backend/requirements.txt
           python3 ai/yield_prediction/train.py
           python3 ai/disease_detection/train.py
 
@@ -172,7 +176,11 @@ jobs:
                 md += `| ${i + 1} | \`${files[i]}\` | ${total} | ${pass} | ${fail} | ${rate} |\n`;
                 if (total <= 300 || fail > 0) failedAny = true;
               }
-              md += "\nDownload all 5 Excel files from the **Artifacts** section below.\n";
+              if (!fs.existsSync(path.join(dir, "00_Consolidated_Test_Summary.xlsx"))) {
+                console.error("Missing 00_Consolidated_Test_Summary.xlsx");
+                failedAny = true;
+              }
+              md += "\nConsolidated report `00_Consolidated_Test_Summary.xlsx` and all 5 Excel workbooks are attached under **Artifacts**.\n";
               fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
               console.log(md);
               if (failedAny) process.exit(1);
