@@ -87,9 +87,12 @@ jobs:
               const total = details.rowCount - 1;
               let passed = 0, failed = 0;
               for (let r = 2; r <= details.rowCount; r++) {
-                const status = String(details.getRow(r).getCell(8).value || "");
+                const status = String(details.getRow(r).getCell(7).value || "");
                 if (status === "PASS") passed++;
-                else if (status === "FAIL") failed++;
+                else if (status === "FAIL") {
+                  failed++;
+                  console.log("::error::" + details.getRow(r).getCell(1).value + " " + details.getRow(r).getCell(3).value + " => " + details.getRow(r).getCell(6).value);
+                }
               }
               const summary = [
                 "## Selenium Web E2E Test Results",

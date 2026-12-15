@@ -82,26 +82,31 @@ function buildCapabilities() {
   const caps = {
     browserName: 'chrome',
     'goog:chromeOptions': {
+      ...(process.env.CHROME_BINARY ? { binary: process.env.CHROME_BINARY } : {}),
       mobileEmulation: { deviceName: 'Pixel 7' },
       args: ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--window-size=412,915'],
     },
   };
-  const cacheBase = path.join(process.env.USERPROFILE || process.env.HOME || '', '.cache', 'selenium', 'chromedriver');
-  if (fs.existsSync(cacheBase)) {
-    const walkDriver = (dir) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          const found = walkDriver(p);
-          if (found) return found;
-        } else if (entry.name === 'chromedriver.exe' || entry.name === 'chromedriver') {
-          return p;
+  if (process.env.CHROMEDRIVER_BINARY && fs.existsSync(process.env.CHROMEDRIVER_BINARY)) {
+    caps['wdio:chromedriverOptions'] = { binary: process.env.CHROMEDRIVER_BINARY };
+  } else {
+    const cacheBase = path.join(process.env.USERPROFILE || process.env.HOME || '', '.cache', 'selenium', 'chromedriver');
+    if (fs.existsSync(cacheBase)) {
+      const walkDriver = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const p = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            const found = walkDriver(p);
+            if (found) return found;
+          } else if (entry.name === 'chromedriver.exe' || entry.name === 'chromedriver') {
+            return p;
+          }
         }
-      }
-      return null;
-    };
-    const matched = walkDriver(cacheBase);
-    if (matched) caps['wdio:chromedriverOptions'] = { binary: matched };
+        return null;
+      };
+      const matched = walkDriver(cacheBase);
+      if (matched) caps['wdio:chromedriverOptions'] = { binary: matched };
+    }
   }
 
   return {

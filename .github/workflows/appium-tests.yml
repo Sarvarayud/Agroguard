@@ -25,8 +25,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Google Chrome
+      - name: Set up Google Chrome and ChromeDriver
+        id: chrome
         uses: browser-actions/setup-chrome@latest
+        with:
+          install-chromedriver: true
 
       - name: Install backend, frontend, ML, and Appium dependencies
         run: |
@@ -71,6 +74,8 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:5173
           APPIUM_PLATFORM: MobileWeb
+          CHROME_BINARY: ${{ steps.chrome.outputs.chrome-path }}
+          CHROMEDRIVER_BINARY: ${{ steps.chrome.outputs.chromedriver-path }}
         run: node appium-tests/tests/app-e2e-tests.js
 
       - name: Verify >=300 test cases & publish GitHub Step Summary
@@ -88,9 +93,12 @@ jobs:
               const total = details.rowCount - 1;
               let passed = 0, failed = 0;
               for (let r = 2; r <= details.rowCount; r++) {
-                const status = String(details.getRow(r).getCell(8).value || "");
+                const status = String(details.getRow(r).getCell(7).value || "");
                 if (status === "PASS") passed++;
-                else if (status === "FAIL") failed++;
+                else if (status === "FAIL") {
+                  failed++;
+                  console.log("::error::" + details.getRow(r).getCell(1).value + " " + details.getRow(r).getCell(3).value + " => " + details.getRow(r).getCell(6).value);
+                }
               }
               const summary = [
                 "## Appium Mobile E2E Test Results",

@@ -79,7 +79,7 @@ jobs:
       - name: Install backend and security reporter dependencies
         run: |
           npm ci --prefix backend
-          npm ci --prefix scripts/security
+          npm install --prefix scripts/security --no-audit --no-fund
 
       - name: Run Dependency Vulnerability Scans (npm audit & pip-audit)
         run: |
