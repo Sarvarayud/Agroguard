@@ -392,6 +392,7 @@ async function runSuite() {
     });
     await runCase('Mobile Splash & Onboarding', 'Slide 3 renders Get Started button', 'Inspect slide 3', 'Get Started displayed', async () => {
       const btn = await browser.$("//button[contains(.,'Get Started')]");
+      await btn.waitForDisplayed({ timeout: 5000 });
       assert.strictEqual(await btn.isDisplayed(), true);
     });
     await runCase('Mobile Splash & Onboarding', 'Tap Slide 1 dot returns to Slide 1', 'Tap Slide 1', 'Slide 1 active', async () => {
@@ -715,6 +716,7 @@ async function runSuite() {
 
     await runCase('Mobile UI & Bottom Nav', 'Fixed Mobile Bottom Nav visible on 412px screen', 'Inspect nav.fixed', 'Displayed = true', async () => {
       const nav = await browser.$('nav.fixed');
+      await nav.waitForDisplayed({ timeout: 5000 });
       assert.strictEqual(await nav.isDisplayed(), true);
     });
     for (const tab of ['Home', 'Detect', 'Yield', 'Alerts', 'Farm']) {
@@ -733,6 +735,7 @@ async function runSuite() {
     await runCase('Mobile UI & Bottom Nav', 'Mobile hamburger menu opens slide-out drawer', 'Tap Open menu', 'Close menu backdrop visible', async () => {
       await safeTap('button[aria-label="Open menu"]');
       const closeBtn = await browser.$('button[aria-label="Close menu"]');
+      await closeBtn.waitForDisplayed({ timeout: 5000 });
       assert.strictEqual(await closeBtn.isDisplayed(), true);
       await browser.execute(() => document.querySelector('button[aria-label="Close menu"]')?.click());
       await browser.pause(150);
@@ -987,6 +990,7 @@ async function runSuite() {
     }
     await runCase('Mobile Farm, Expenses & AI', 'Leaflet map initialized on mobile', 'Inspect .leaflet-container', 'Displayed = true', async () => {
       const m = await browser.$('.leaflet-container');
+      await m.waitForDisplayed({ timeout: 5000 });
       assert.strictEqual(await m.isDisplayed(), true);
     });
     await runCase('Mobile Farm, Expenses & AI', 'Add Farm Zone creates Zone Appium', 'Add Zone Appium', 'Zone Appium visible', async () => {
@@ -1041,7 +1045,9 @@ async function runSuite() {
       await waitText('AgroGuard AI Assistant');
     });
     await runCase('Mobile Farm, Expenses & AI', 'AI Voice Input button displayed', 'Inspect voice mic', 'Visible = true', async () => {
-      assert.strictEqual(await browser.$('button[title="Voice input"]').isDisplayed(), true);
+      const mic = await browser.$('button[title="Voice input"]');
+      await mic.waitForDisplayed({ timeout: 5000 });
+      assert.strictEqual(await mic.isDisplayed(), true);
     });
     await runCase('Mobile Farm, Expenses & AI', 'AI Assistant answers Market prices chip', 'Tap Best mandi market prices', 'Response with Market Prices', async () => {
       await safeTap("//button[contains(.,'Best mandi market prices')]");
@@ -1049,7 +1055,9 @@ async function runSuite() {
     });
     await runCase('Mobile Farm, Expenses & AI', 'Close AI Assistant drawer hides panel', 'Tap Close assistant', 'Floating FAB visible', async () => {
       await safeTap('button[aria-label="Close assistant"]');
-      assert.strictEqual(await browser.$('button[aria-label="Open AI Chat Assistant"]').isDisplayed(), true);
+      const fab = await browser.$('button[aria-label="Open AI Chat Assistant"]');
+      await fab.waitForDisplayed({ timeout: 5000 });
+      assert.strictEqual(await fab.isDisplayed(), true);
     });
 
     await browser.url(`${BASE_URL}/settings`);
