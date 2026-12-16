@@ -37,6 +37,9 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
       - name: Install frontend & Capacitor dependencies
         working-directory: web/frontend
         run: npm ci
@@ -94,7 +97,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          if ! ./gradlew assembleDebug assembleRelease --no-daemon > /tmp/gradle-build.log 2>&1; then
+          if ! ./gradlew assembleDebug assembleRelease --no-daemon --max-workers=2 > /tmp/gradle-build.log 2>&1; then
             echo "::error::gradle failed: $(tail -n 20 /tmp/gradle-build.log | tr '\n' ' ')"
             cat /tmp/gradle-build.log
             exit 1
