@@ -29,7 +29,7 @@ jobs:
           node-version: "22"
 
       - name: Set up Java 21 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: "21"
@@ -48,14 +48,30 @@ jobs:
         run: |
           echo "Building APK configured for backend: $VITE_API_URL"
           echo "RESOLVED_API_URL=$VITE_API_URL" >> "$GITHUB_ENV"
-          npm run build
-          npx cap sync android
+          set -o pipefail
+          if ! npm run build > /tmp/cap-step.log 2>&1; then
+            echo "::error::vite build failed: $(tail -n 15 /tmp/cap-step.log | tr '\n' ' ')"
+            cat /tmp/cap-step.log
+            exit 1
+          fi
+          if ! npx cap sync android > /tmp/cap-step.log 2>&1; then
+            echo "::error::cap sync failed: $(tail -n 15 /tmp/cap-step.log | tr '\n' ' ')"
+            cat /tmp/cap-step.log
+            exit 1
+          fi
+          cat /tmp/cap-step.log
 
       - name: Assemble debug APK via Gradle
         working-directory: web/frontend/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          set -o pipefail
+          if ! ./gradlew assembleDebug --no-daemon > /tmp/gradle-build.log 2>&1; then
+            echo "::error::gradle failed: $(tail -n 20 /tmp/gradle-build.log | tr '\n' ' ')"
+            cat /tmp/gradle-build.log
+            exit 1
+          fi
+          tail -n 30 /tmp/gradle-build.log
 
       - name: Prepare APK artifact & GitHub Step Summary
         run: |
