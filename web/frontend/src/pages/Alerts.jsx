@@ -101,9 +101,12 @@ export default function Alerts() {
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${BADGE_STYLES[a.priority] || 'bg-gray-100 text-gray-700'}`}>
                     {a.severity} • {a.category}
+                  </span>
+                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[10px] font-semibold text-gray-600">
+                    {a.category === 'Government' ? 'Advisory Feed' : 'Simulated Advisory'}
                   </span>
                   <h2 className="font-extrabold text-gray-900">{a.title}</h2>
                 </div>

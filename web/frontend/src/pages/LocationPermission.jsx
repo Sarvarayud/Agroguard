@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { MapPin, Navigation, CheckCircle2, Globe2 } from 'lucide-react';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { getDeviceCoordinates } from '../utils/mobileMedia';
 
 const REGIONS = [
   'Punjab',
@@ -32,6 +33,8 @@ export default function LocationPermission() {
         district: data.detected.district,
         region: data.detected.name || regionName,
         soil: data.detected.soil,
+        latitude: data.detected.lat ?? data.detected.latitude,
+        longitude: data.detected.lon ?? data.detected.longitude,
       });
       localStorage.setItem('agroguard_location_set', '1');
     } catch (err) {
@@ -41,37 +44,31 @@ export default function LocationPermission() {
     }
   };
 
-  const requestGps = () => {
+  const requestGps = async () => {
     setError('');
-    if (!navigator.geolocation) {
-      setError('Geolocation is not supported in this browser. Assigned nearest farming region.');
-      saveRegionFallback(selectedRegion);
-      return;
-    }
-
     setDetecting(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const { data } = await api.post('/api/location/detect', {
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-          });
-          if (data?.user) syncUser(data.user);
-          setDetected(data.detected);
-          localStorage.setItem('agroguard_location_set', '1');
-        } catch (err) {
-          setError(err.response?.data?.error || 'GPS location saved locally.');
-        } finally {
-          setDetecting(false);
-        }
-      },
-      () => {
+    try {
+      const coords = await getDeviceCoordinates();
+      const { data } = await api.post('/api/location/detect', {
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+      });
+      if (data?.user) syncUser(data.user);
+      setDetected(data.detected);
+      localStorage.setItem('agroguard_location_set', '1');
+      setDetecting(false);
+    } catch (err) {
+      if (err.reason === 'denied') {
         setError('Location permission denied — automatically assigned nearest farming region.');
-        saveRegionFallback(selectedRegion);
-      },
-      { timeout: 6000 }
-    );
+      } else if (err.reason === 'timeout') {
+        setError('GPS signal timed out — automatically assigned nearest farming region.');
+      } else if (err.reason === 'unsupported') {
+        setError('Geolocation is unavailable on this device — assigned nearest farming region.');
+      } else {
+        setError(err.friendlyMessage || 'GPS location unavailable — assigned nearest farming region.');
+      }
+      saveRegionFallback(selectedRegion);
+    }
   };
 
   return (
@@ -105,6 +102,11 @@ export default function LocationPermission() {
               <CheckCircle2 size={18} /> Region Configured: {detected.region}
             </div>
             <p className="text-gray-700">State / District: {detected.district}, {detected.state}</p>
+            {detected.latitude !== undefined && detected.longitude !== undefined && (
+              <p className="text-gray-600 text-xs">
+                Coordinates: {Number(detected.latitude).toFixed(4)}°, {Number(detected.longitude).toFixed(4)}°
+              </p>
+            )}
             <p className="text-gray-600 text-xs">Dominant Soil Type: {detected.soil}</p>
           </div>
         )}

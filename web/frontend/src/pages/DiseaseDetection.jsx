@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   UploadCloud,
   CheckCircle,
@@ -11,10 +12,13 @@ import {
   MapPin,
   FlaskConical,
   Volume2,
+  Trash2,
+  RefreshCw,
 } from 'lucide-react';
 import { api, resolveApiAsset } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { speakText } from '../utils/speak';
+import { captureNativeLeafPhoto, compressImageFile } from '../utils/mobileMedia';
 
 const SUPPORTED_CROPS = [
   'Tomato',
@@ -42,6 +46,7 @@ export default function DiseaseDetection() {
   const [preview, setPreview] = useState('');
   const [samples, setSamples] = useState([]);
   const [history, setHistory] = useState([]);
+  const [lastSampleId, setLastSampleId] = useState('');
 
   const loadMeta = async () => {
     try {
@@ -70,42 +75,77 @@ export default function DiseaseDetection() {
     loadMeta();
   };
 
-  const handleUpload = async (e) => {
-    e.preventDefault();
+  const submitFileAnalysis = async () => {
     if (!file) return;
     setLoading(true);
     setError('');
+    setLastSampleId('');
     try {
+      const prepared = await compressImageFile(file);
       const form = new FormData();
-      form.append('image', file);
+      form.append('image', prepared);
       if (cropHint) form.append('crop', cropHint);
       const { data } = await api.post('/api/disease/detect', form);
       formatResult(data);
     } catch (err) {
-      setError(err.response?.data?.error || 'Unable to analyze this image.');
+      setError(
+        err.response?.data?.error ||
+          err.friendlyMessage ||
+          'Unable to analyze this image. Check backend connectivity and try again.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  const handleUpload = async (e) => {
+    e.preventDefault();
+    await submitFileAnalysis();
+  };
+
   const runSample = async (sampleId) => {
     setLoading(true);
     setError('');
+    setLastSampleId(sampleId);
     try {
       const { data } = await api.post('/api/disease/detect', { sampleId });
       formatResult(data);
     } catch (err) {
-      setError(err.response?.data?.error || 'Unable to run sample detection.');
+      setError(
+        err.response?.data?.error ||
+          err.friendlyMessage ||
+          'Unable to reach disease detection backend.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const selectFile = (selected) => {
-    setFile(selected);
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(selected || null);
     setResult(null);
     setError('');
-    if (selected) setPreview(URL.createObjectURL(selected));
+    setPreview(selected ? URL.createObjectURL(selected) : '');
+  };
+
+  const clearSelectedImage = () => {
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(null);
+    setPreview('');
+    setResult(null);
+    setError('');
+  };
+
+  const handleNativeCapture = async (mode) => {
+    if (!Capacitor.isNativePlatform()) return false;
+    try {
+      const captured = await captureNativeLeafPhoto(mode);
+      if (captured) selectFile(captured);
+    } catch (err) {
+      setError(err.message || 'Could not access camera or gallery.');
+    }
+    return true;
   };
 
   const handleDownloadReport = () => {
@@ -176,7 +216,35 @@ export default function DiseaseDetection() {
               }}
               className="relative w-full border-2 border-dashed border-[#4CAF50] rounded-2xl p-6 text-center bg-green-50/50 hover:bg-green-50 transition-colors cursor-pointer"
             >
-              {preview && <img src={preview} alt="Leaf preview" className="mx-auto mb-4 max-h-52 rounded-xl object-contain" />}
+              {preview && (
+                <div className="relative z-10 mb-4 space-y-2">
+                  <img src={preview} alt="Leaf preview" className="mx-auto max-h-52 rounded-xl object-contain" />
+                  <div className="flex justify-center gap-2">
+                    <label
+                      htmlFor="fileUpload"
+                      onClick={(e) => {
+                        if (Capacitor.isNativePlatform()) {
+                          e.preventDefault();
+                          handleNativeCapture('gallery');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 cursor-pointer hover:border-[#4CAF50]"
+                    >
+                      <RefreshCw size={13} /> Replace
+                    </label>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        clearSelectedImage();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 size={13} /> Remove
+                    </button>
+                  </div>
+                </div>
+              )}
               <UploadCloud className="mx-auto text-[#2E7D32] mb-3" size={44} />
               <p className="font-bold text-gray-800">Drag &amp; drop leaf photo or click to browse gallery</p>
               <p className="text-xs text-gray-500 mt-1">Supports JPG, PNG (Max 8MB) • Saved to scan history</p>
@@ -187,7 +255,18 @@ export default function DiseaseDetection() {
                 onChange={(e) => selectFile(e.target.files[0])}
                 accept="image/*"
               />
-              <label htmlFor="fileUpload" className="absolute inset-0 cursor-pointer" />
+              {!preview && (
+                <label
+                  htmlFor="fileUpload"
+                  onClick={(e) => {
+                    if (Capacitor.isNativePlatform()) {
+                      e.preventDefault();
+                      handleNativeCapture('gallery');
+                    }
+                  }}
+                  className="absolute inset-0 cursor-pointer"
+                />
+              )}
             </div>
 
             <div className="w-full">
@@ -207,6 +286,12 @@ export default function DiseaseDetection() {
             <div className="flex w-full gap-3">
               <label
                 htmlFor="cameraUpload"
+                onClick={(e) => {
+                  if (Capacitor.isNativePlatform()) {
+                    e.preventDefault();
+                    handleNativeCapture('camera');
+                  }
+                }}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl border border-[#4CAF50] bg-green-50 py-3 text-sm font-bold text-[#2E7D32] cursor-pointer hover:bg-green-100"
               >
                 <Camera size={18} /> Rear Camera
@@ -229,7 +314,18 @@ export default function DiseaseDetection() {
             </div>
 
             {file && <p className="text-xs font-semibold text-[#2E7D32]">{file.name}</p>}
-            {error && <p className="w-full rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+            {error && (
+              <div className="w-full rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-700 flex items-center justify-between gap-2">
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => (lastSampleId ? runSample(lastSampleId) : submitFileAnalysis())}
+                  className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-red-700"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
           </form>
 
           {samples.length > 0 && (

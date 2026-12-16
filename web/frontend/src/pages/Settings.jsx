@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
-import { Moon, Sun, Globe, Bell, ShieldAlert, MapPin } from 'lucide-react';
+import { Moon, Sun, Globe, Bell, ShieldAlert, MapPin, Server } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { LANGUAGES } from '../i18n/translations';
+import { api, getApiBaseUrl, setApiBaseUrl } from '../api/client';
 import { useState } from 'react';
 
 export default function Settings() {
@@ -9,6 +10,8 @@ export default function Settings() {
   const [pushOn, setPushOn] = useState(true);
   const [smsOn, setSmsOn] = useState(true);
   const [emailOn, setEmailOn] = useState(true);
+  const [serverUrl, setServerUrl] = useState(getApiBaseUrl());
+  const [serverStatus, setServerStatus] = useState('');
 
   return (
     <div className="p-4 sm:p-8 max-w-4xl mx-auto space-y-6 animate-fade-up">
@@ -76,6 +79,41 @@ export default function Settings() {
           <Link to="/safety" className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 px-4 py-2.5 text-xs font-bold text-gray-700 hover:border-[#4CAF50]">
             <ShieldAlert size={15} className="text-orange-500" /> View Safety Guidelines
           </Link>
+        </div>
+
+        <div className="p-5 space-y-3">
+          <div className="flex items-center gap-2 font-bold text-gray-900 text-sm">
+            <Server className="text-[#2E7D32]" size={18} /> Mobile Backend Server URL
+          </div>
+          <p className="text-xs text-gray-500">
+            Configure the reachable HTTPS backend URL when running the Android APK (leave blank on web).
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="url"
+              value={serverUrl}
+              onChange={(e) => setServerUrl(e.target.value)}
+              placeholder="https://agroguard-ai.onrender.com"
+              className="flex-1 min-w-[200px] rounded-xl border border-gray-200 px-3 py-2 text-xs"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                setApiBaseUrl(serverUrl);
+                setServerStatus('Checking...');
+                try {
+                  const res = await api.get('/api/health');
+                  setServerStatus(res.data?.status === 'ok' ? 'Connected cleanly!' : 'Connected');
+                } catch {
+                  setServerStatus('Saved, but could not reach /api/health.');
+                }
+              }}
+              className="rounded-xl bg-[#2E7D32] px-4 py-2 text-xs font-bold text-white hover:bg-[#4CAF50]"
+            >
+              Save &amp; Test
+            </button>
+          </div>
+          {serverStatus && <p className="text-xs font-semibold text-[#2E7D32]">{serverStatus}</p>}
         </div>
       </div>
     </div>

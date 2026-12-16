@@ -5,12 +5,37 @@ import { api } from '../api/client';
 export default function Weather() {
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadWeather = () => {
+    setLoading(true);
+    setError('');
+    api
+      .get('/api/weather')
+      .then((res) => setWeather(res.data))
+      .catch((err) => setError(err.response?.data?.error || err.friendlyMessage || 'Failed to load live weather forecast.'))
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    api.get('/api/weather').then((res) => setWeather(res.data)).finally(() => setLoading(false));
+    loadWeather();
   }, []);
 
   if (loading) return <div className="p-8 text-gray-500">Loading live weather...</div>;
+
+  if (error && !weather) {
+    return (
+      <div className="p-6 max-w-xl mx-auto mt-8 bg-white agro-card border border-red-200 text-center space-y-4">
+        <p className="text-sm font-semibold text-red-600">{error}</p>
+        <button
+          onClick={loadWeather}
+          className="rounded-2xl bg-[#2E7D32] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#4CAF50]"
+        >
+          Retry Weather
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 sm:p-8 max-w-6xl mx-auto space-y-6 animate-fade-up">

@@ -20,10 +20,12 @@ import Expenses from './pages/Expenses';
 import Settings from './pages/Settings';
 import Profile from './pages/Profile';
 import NotFound from './pages/NotFound';
+import NativeAndroidBridge from './utils/nativeBridge';
 
 function App() {
   return (
     <BrowserRouter>
+      <NativeAndroidBridge />
       <Routes>
         <Route path="/" element={<Splash />} />
         <Route path="/onboarding" element={<Onboarding />} />

@@ -171,7 +171,7 @@ export default function Layout() {
       {/* Main Content Area */}
       <div className="min-w-0 flex-1 flex flex-col pb-20 lg:pb-6">
         {/* Top Utility Header */}
-        <header className="sticky top-0 z-10 agro-glass border-b border-gray-200/80 px-4 py-3 flex items-center gap-3">
+        <header className="sticky top-0 z-10 agro-glass border-b border-gray-200/80 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 flex items-center gap-3">
           <button
             aria-label="Open menu"
             onClick={() => setMobileOpen(true)}
@@ -247,7 +247,7 @@ export default function Layout() {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-gray-200 bg-white py-2 px-1 lg:hidden">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-gray-200 bg-white pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] px-1 lg:hidden">
         {[
           { to: '/dashboard', icon: Home, label: 'Home' },
           { to: '/disease', icon: Scan, label: 'Detect' },
