@@ -12,7 +12,7 @@ import {
   FlaskConical,
   Volume2,
 } from 'lucide-react';
-import { api } from '../api/client';
+import { api, resolveApiAsset } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { speakText } from '../utils/speak';
 
@@ -360,7 +360,7 @@ export default function DiseaseDetection() {
                   <div key={item.id} className="flex items-center justify-between rounded-2xl bg-gray-50 px-3.5 py-2.5 text-sm">
                     <div className="flex items-center gap-3 min-w-0">
                       {item.image_url && (
-                        <img src={item.image_url} alt={item.crop} className="h-10 w-10 rounded-xl object-cover border border-gray-200" />
+                        <img src={resolveApiAsset(item.image_url)} alt={item.crop} className="h-10 w-10 rounded-xl object-cover border border-gray-200" />
                       )}
                       <div className="min-w-0">
                         <p className="font-bold text-gray-800 truncate">{item.crop} — {item.disease_name}</p>
