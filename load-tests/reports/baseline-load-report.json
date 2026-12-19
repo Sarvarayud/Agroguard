@@ -1,0 +1,26 @@
+{
+  "tool": "k6",
+  "config": {
+    "baseUrl": "http://127.0.0.1:4000",
+    "virtualUsers": 100,
+    "duration": "1m",
+    "thinkTimeSec": 0.2
+  },
+  "summary": {
+    "durationSec": 60.22,
+    "totalRequests": 29622,
+    "ok": 29622,
+    "fail": 0,
+    "errorRatePct": 0,
+    "rps": 491.87,
+    "latencyMs": {
+      "min": 0,
+      "avg": 2.32,
+      "med": 1.59,
+      "p90": 3.67,
+      "p95": 5.08,
+      "max": 139.78
+    }
+  },
+  "timestamp": "2026-12-15T19:27:52.979Z"
+}

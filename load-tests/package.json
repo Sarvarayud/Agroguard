@@ -1,0 +1,10 @@
+{
+  "name": "agroguard-load-tests",
+  "version": "1.0.0",
+  "description": "k6 baseline load test (100 VUs / 1m) for AgroGuard AI backend",
+  "private": true,
+  "scripts": {
+    "test": "k6 run baseline-load-test.js",
+    "load:baseline": "k6 run baseline-load-test.js"
+  }
+}
