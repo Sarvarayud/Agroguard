@@ -1,0 +1,12 @@
+{
+  "name": "agroguard-security-audit",
+  "version": "1.0.0",
+  "description": "Framework-agnostic backend discovery, SAST/DAST helper scripts, and Markdown/Excel security report generator",
+  "private": true,
+  "scripts": {
+    "audit:all": "node generate-reports.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}
