@@ -374,7 +374,14 @@ export default function DiseaseDetection() {
                   <p className="text-xs text-gray-500 mt-2">Affected Area: <span className="font-semibold text-gray-800">{result.affectedArea}</span></p>
                 )}
                 {storedImageUrl && (
-                  <p className="text-[11px] text-green-700 mt-1">Image saved at {storedImageUrl}</p>
+                  <p className="text-[11px] text-green-700 mt-1">
+                    {storedImageUrl.startsWith('data:') ? 'Saved to on-device scan history' : `Image saved at ${storedImageUrl}`}
+                  </p>
+                )}
+                {source === 'on_device_cv' && (
+                  <p className="text-[11px] text-blue-700 mt-1">
+                    On-device visual leaf scan (connect backend in Settings for full Python RandomForest ML)
+                  </p>
                 )}
               </div>
 

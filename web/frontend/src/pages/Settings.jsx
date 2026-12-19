@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Moon, Sun, Globe, Bell, ShieldAlert, MapPin, Server } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { LANGUAGES } from '../i18n/translations';
-import { api, getApiBaseUrl, setApiBaseUrl } from '../api/client';
+import { api, enableStandaloneMode, getApiBaseUrl, isStandaloneMode, setApiBaseUrl } from '../api/client';
 import { useState } from 'react';
 
 export default function Settings() {
@@ -82,11 +82,16 @@ export default function Settings() {
         </div>
 
         <div className="p-5 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-gray-900 text-sm">
-            <Server className="text-[#2E7D32]" size={18} /> Mobile Backend Server URL
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold text-gray-900 text-sm">
+              <Server className="text-[#2E7D32]" size={18} /> Mobile Backend Server URL
+            </div>
+            <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-[11px] font-bold text-[#2E7D32]">
+              {isStandaloneMode() ? 'Standalone On-Device Mode' : 'Server Sync Active'}
+            </span>
           </div>
           <p className="text-xs text-gray-500">
-            Configure the reachable HTTPS backend URL when running the Android APK (leave blank on web).
+            Works standalone on Android out of the box, or enter your deployed HTTPS backend URL to sync with the cloud ML server.
           </p>
           <div className="flex flex-wrap gap-2">
             <input
@@ -102,15 +107,25 @@ export default function Settings() {
                 setApiBaseUrl(serverUrl);
                 setServerStatus('Checking...');
                 try {
-                  const res = await api.get('/api/health');
-                  setServerStatus(res.data?.status === 'ok' ? 'Connected cleanly!' : 'Connected');
+                  const res = await api.get('/api/health', { _skipStandalone: true });
+                  setServerStatus(res.data?.status === 'ok' ? 'Connected to backend server cleanly!' : 'Connected');
                 } catch {
-                  setServerStatus('Saved, but could not reach /api/health.');
+                  setServerStatus('Backend unreachable — using Standalone On-Device Mode.');
                 }
               }}
               className="rounded-xl bg-[#2E7D32] px-4 py-2 text-xs font-bold text-white hover:bg-[#4CAF50]"
             >
               Save &amp; Test
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                enableStandaloneMode();
+                setServerStatus('Standalone On-Device Mode enabled.');
+              }}
+              className="rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:border-[#4CAF50]"
+            >
+              Use Offline Mode
             </button>
           </div>
           {serverStatus && <p className="text-xs font-semibold text-[#2E7D32]">{serverStatus}</p>}
