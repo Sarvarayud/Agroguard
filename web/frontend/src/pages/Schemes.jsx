@@ -1,23 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Landmark, CheckCircle2, FileText, Calendar } from 'lucide-react';
 import { api } from '../api/client';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 export default function Schemes() {
   const [schemes, setSchemes] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const loadSchemes = async () => {
+  const loadSchemes = useCallback(async () => {
     try {
       const { data } = await api.get('/api/schemes');
       setSchemes(data.schemes || []);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadSchemes();
-  }, []);
+  }, [loadSchemes]);
+
+  useAutoRefresh(loadSchemes, 5000);
 
   const handleApply = async (id) => {
     await api.post(`/api/schemes/${id}/apply`);

@@ -9,7 +9,23 @@ const SERVER_DOWN_KEY = 'agroguard_server_down';
 
 const networkAdapter = axios.getAdapter(axios.defaults.adapter);
 
+/**
+ * True when the app (browser or Capacitor Live Sync) is served directly
+ * from the live Vite dev server on HTTP (e.g. http://localhost:5173 or LAN IP).
+ */
+export function isLiveSyncedWebOrigin() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.protocol === 'http:' &&
+    (window.location.port === '5173' ||
+      /^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/.test(window.location.hostname))
+  );
+}
+
 export function getApiBaseUrl() {
+  if (isLiveSyncedWebOrigin()) {
+    return '';
+  }
   try {
     const saved = (localStorage.getItem(STORAGE_KEY) || '').trim().replace(/\/+$/, '');
     if (saved) return saved;
@@ -40,6 +56,15 @@ export function enableStandaloneMode() {
 }
 
 export function isStandaloneMode() {
+  if (isLiveSyncedWebOrigin()) {
+    try {
+      sessionStorage.removeItem(SERVER_DOWN_KEY);
+      localStorage.removeItem(STANDALONE_FLAG);
+    } catch {
+      // ignore
+    }
+    return false;
+  }
   if (!Capacitor.isNativePlatform()) return false;
   try {
     return (
@@ -67,12 +92,14 @@ export const api = axios.create({
   timeout: 25000,
   adapter: async (config) => {
     const isNative = Capacitor.isNativePlatform();
-    if (!config._skipStandalone && isNative && isStandaloneMode()) {
+    const allowStandaloneFallback = isNative && !isLiveSyncedWebOrigin() && !config._skipStandalone;
+
+    if (allowStandaloneFallback && isStandaloneMode()) {
       return handleStandaloneRequest(config);
     }
 
     const reqConfig = { ...config };
-    if (isNative && !config._skipStandalone) {
+    if (allowStandaloneFallback) {
       let hasCustomServer = false;
       try {
         hasCustomServer = Boolean((localStorage.getItem(STORAGE_KEY) || '').trim());
@@ -91,7 +118,7 @@ export const api = axios.create({
         !err.response ||
         err.code === 'ECONNABORTED' ||
         [502, 503, 504].includes(err.response?.status);
-      if (isNative && !config._skipStandalone && unreachable) {
+      if (allowStandaloneFallback && unreachable) {
         try {
           sessionStorage.setItem(SERVER_DOWN_KEY, '1');
         } catch {

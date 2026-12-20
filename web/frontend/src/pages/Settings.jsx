@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Moon, Sun, Globe, Bell, ShieldAlert, MapPin, Server } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { LANGUAGES } from '../i18n/translations';
-import { api, enableStandaloneMode, getApiBaseUrl, isStandaloneMode, setApiBaseUrl } from '../api/client';
+import { api, enableStandaloneMode, getApiBaseUrl, isLiveSyncedWebOrigin, isStandaloneMode, setApiBaseUrl } from '../api/client';
 import { useState } from 'react';
 
 export default function Settings() {
@@ -87,7 +87,11 @@ export default function Settings() {
               <Server className="text-[#2E7D32]" size={18} /> Mobile Backend Server URL
             </div>
             <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-[11px] font-bold text-[#2E7D32]">
-              {isStandaloneMode() ? 'Standalone On-Device Mode' : 'Server Sync Active'}
+              {isStandaloneMode()
+                ? 'Standalone On-Device Mode'
+                : isLiveSyncedWebOrigin()
+                  ? 'Live PC Sync Active'
+                  : 'Server Sync Active'}
             </span>
           </div>
           <p className="text-xs text-gray-500">

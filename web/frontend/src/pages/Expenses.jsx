@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Wallet, TrendingUp, TrendingDown, Plus, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 export default function Expenses() {
   const [data, setData] = useState({ transactions: [], summary: { totalIncome: 0, totalExpenses: 0, netProfit: 0 }, cropComparison: [] });
@@ -19,6 +20,8 @@ export default function Expenses() {
   useEffect(() => {
     loadExpenses();
   }, [loadExpenses]);
+
+  useAutoRefresh(loadExpenses, 5000);
 
   const handleAdd = async (e) => {
     e.preventDefault();

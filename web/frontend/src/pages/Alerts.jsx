@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCheck, MapPin, Clock } from 'lucide-react';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 const FILTERS = ['All', 'Unread', 'Weather', 'Disease', 'Government'];
 
@@ -25,8 +26,8 @@ export default function Alerts() {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const loadAlerts = useCallback(async () => {
-    setLoading(true);
+  const loadAlerts = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (filter === 'Unread') params.set('unread', '1');
@@ -35,13 +36,17 @@ export default function Alerts() {
       setAlerts(data.alerts || []);
       refreshAlertsCount();
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [filter, refreshAlertsCount]);
+
+  const silentRefresh = useCallback(() => loadAlerts(true), [loadAlerts]);
 
   useEffect(() => {
     loadAlerts();
   }, [loadAlerts]);
+
+  useAutoRefresh(silentRefresh, 5000);
 
   const markRead = async (id) => {
     await api.patch(`/api/alerts/${id}/read`);

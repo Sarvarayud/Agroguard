@@ -1,14 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Download, Printer } from 'lucide-react';
 import { api } from '../api/client';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 export default function Analytics() {
   const [data, setData] = useState({ reports: [], yields: [], transactions: [] });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    api.get('/api/analytics').then((res) => setData(res.data)).finally(() => setLoading(false));
+  const loadAnalytics = useCallback(async () => {
+    try {
+      const res = await api.get('/api/analytics');
+      setData(res.data);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
+
+  useAutoRefresh(loadAnalytics, 5000);
 
   const exportCsv = () => {
     const rows = [

@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import FarmMap from '../components/FarmMap';
 
 export default function Farm() {
@@ -40,6 +41,8 @@ export default function Farm() {
   useEffect(() => {
     loadFarm();
   }, [loadFarm]);
+
+  useAutoRefresh(loadFarm, 5000);
 
   const handleIrrigate = async (zoneId) => {
     await api.post(`/api/farm/zones/${zoneId}/irrigate`);

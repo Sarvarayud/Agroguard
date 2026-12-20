@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Camera,
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 export default function Dashboard() {
   const { user, t } = useApp();
@@ -38,25 +39,28 @@ export default function Dashboard() {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const [ovRes, stRes, wRes, alRes] = await Promise.all([
-          api.get('/api/farm/overview'),
-          api.get('/api/stats'),
-          api.get('/api/weather'),
-          api.get('/api/alerts'),
-        ]);
-        setOverview(ovRes.data);
-        setStats(stRes.data);
-        setWeather(wRes.data);
-        setAlerts((alRes.data?.alerts || []).slice(0, 3));
-      } finally {
-        setLoading(false);
-      }
+  const loadDashboard = useCallback(async () => {
+    try {
+      const [ovRes, stRes, wRes, alRes] = await Promise.all([
+        api.get('/api/farm/overview'),
+        api.get('/api/stats'),
+        api.get('/api/weather'),
+        api.get('/api/alerts'),
+      ]);
+      setOverview(ovRes.data);
+      setStats(stRes.data);
+      setWeather(wRes.data);
+      setAlerts((alRes.data?.alerts || []).slice(0, 3));
+    } finally {
+      setLoading(false);
     }
-    load();
   }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  useAutoRefresh(loadDashboard, 5000);
 
   const quickFeatures = [
     { to: '/disease', icon: Camera, label: t('diseaseDetection'), color: 'bg-green-50 text-[#2E7D32]' },

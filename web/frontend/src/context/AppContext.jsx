@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { TRANSLATIONS } from '../i18n/translations';
 
 const AppContext = createContext(null);
@@ -42,6 +43,8 @@ export function AppProvider({ children }) {
   useEffect(() => {
     refreshAlertsCount();
   }, [refreshAlertsCount]);
+
+  useAutoRefresh(refreshAlertsCount, 5000);
 
   const toggleDarkMode = async () => {
     const next = !darkMode;

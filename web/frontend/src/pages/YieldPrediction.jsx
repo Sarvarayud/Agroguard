@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, CheckCircle, History, Calendar, IndianRupee } from 'lucide-react';
 import { api } from '../api/client';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 const CROPS = [
   'Tomato',
@@ -31,18 +32,20 @@ export default function YieldPrediction() {
     temperatureC: '26',
   });
 
-  const loadHistory = async () => {
+  const loadHistory = useCallback(async () => {
     try {
       const { data } = await api.get('/api/yield/history');
       setHistory((data?.predictions || []).slice(0, 5));
     } catch {
       // Non-blocking
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadHistory();
-  }, []);
+  }, [loadHistory]);
+
+  useAutoRefresh(loadHistory, 5000);
 
   const updateField = (event) =>
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));

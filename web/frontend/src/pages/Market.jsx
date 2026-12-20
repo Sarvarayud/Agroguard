@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Star, TrendingUp, TrendingDown, Store, Plus, Trash2, Search } from 'lucide-react';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 export default function Market() {
   const { user } = useApp();
@@ -15,9 +16,11 @@ export default function Market() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ crop: '', variety: '', pricePerKg: '', quantityKg: '', location: '', description: '' });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const [pRes, lRes] = await Promise.all([
         api.get('/api/market/prices'),
@@ -26,15 +29,19 @@ export default function Market() {
       setPrices(pRes.data.prices || []);
       setListings(lRes.data.listings || []);
     } catch (err) {
-      setError(err.response?.data?.error || 'Could not load market data.');
+      if (!silent) setError(err.response?.data?.error || 'Could not load market data.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
+
+  const silentRefresh = useCallback(() => loadData(true), [loadData]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useAutoRefresh(silentRefresh, 5000);
 
   const toggleFav = async (crop) => {
     try {

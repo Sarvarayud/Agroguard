@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
   UploadCloud,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api, resolveApiAsset } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { speakText } from '../utils/speak';
 import { captureNativeLeafPhoto, compressImageFile } from '../utils/mobileMedia';
 
@@ -48,7 +49,7 @@ export default function DiseaseDetection() {
   const [history, setHistory] = useState([]);
   const [lastSampleId, setLastSampleId] = useState('');
 
-  const loadMeta = async () => {
+  const loadMeta = useCallback(async () => {
     try {
       const [dsRes, histRes] = await Promise.all([
         api.get('/api/disease/dataset'),
@@ -59,11 +60,13 @@ export default function DiseaseDetection() {
     } catch {
       // Non-blocking
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadMeta();
-  }, []);
+  }, [loadMeta]);
+
+  useAutoRefresh(loadMeta, 5000);
 
   const formatResult = (data) => {
     setSource(data.source || 'cv_ml_model');
