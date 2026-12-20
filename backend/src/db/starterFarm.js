@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
 import db from "./index.js";
+import { getStateData } from "./stateCatalogHelper.js";
 
 /**
  * Ensures every user has starter farm zones, live alerts, and sample expense entries
@@ -13,41 +14,7 @@ export function ensureStarterFarm(userId, region = "Maharashtra") {
       `INSERT INTO farms (id, user_id, name, cultivated_acres, total_panels, operational, offline) VALUES (?, ?, ?, ?, ?, ?, ?)`
     ).run(farmId, userId, "Green Horizon Farm", 12.5, 16, 15, 1);
 
-    const starterZones = [
-      {
-        name: "Zone A",
-        crop: "Tomato",
-        status: "Healthy",
-        health_pct: 94,
-        temperature: 26.5,
-        humidity: 64,
-        moisture: 68,
-        disease_risk: "Low",
-        note: "Drip irrigation active • optimal canopy",
-      },
-      {
-        name: "Zone B",
-        crop: "Rice",
-        status: "Caution",
-        health_pct: 73,
-        temperature: 29.2,
-        humidity: 81,
-        moisture: 76,
-        disease_risk: "Medium",
-        note: "High humidity — monitor for Rice Blast",
-      },
-      {
-        name: "Zone C",
-        crop: "Wheat",
-        status: "Needs Attention",
-        health_pct: 58,
-        temperature: 31.4,
-        humidity: 52,
-        moisture: 39,
-        disease_risk: "High",
-        note: "Low soil moisture — schedule irrigation today",
-      },
-    ];
+    const starterZones = getStateData(region).zoneCrops || [];
 
     const insertZone = db.prepare(
       `INSERT INTO zones (id, farm_id, name, crop, status, health_pct, temperature, humidity, moisture, disease_risk, note)

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../db/index.js";
 import { requireAuth } from "../middleware/auth.js";
+import { syncZonesForRegion } from "../db/stateCatalogHelper.js";
 
 const router = Router();
 
@@ -96,6 +97,7 @@ router.post("/location/detect", requireAuth, async (req, res) => {
     db.prepare(
       `UPDATE users SET location = ?, state_name = ?, district = ?, region = ?, soil_type = ?, latitude = ?, longitude = ? WHERE id = ?`
     ).run(`${picked.district}, ${picked.state}`, picked.state, picked.district, picked.name, picked.soil, picked.lat, picked.lon, req.user.id);
+    syncZonesForRegion(req.user.id, picked.state);
     const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user.id);
     return res.json({ detected: picked, user });
   }
@@ -133,6 +135,7 @@ router.post("/location/detect", requireAuth, async (req, res) => {
     `UPDATE users SET location = ?, state_name = ?, district = ?, region = ?, soil_type = ?, latitude = ?, longitude = ? WHERE id = ?`
   ).run(locationLabel, stateName, district, matchedRegion.name, matchedRegion.soil, Number(latitude), Number(longitude), req.user.id);
 
+  syncZonesForRegion(req.user.id, matchedRegion.name);
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user.id);
   res.json({
     detected: {

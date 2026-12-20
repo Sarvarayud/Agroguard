@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Star, TrendingUp, TrendingDown, Store, Plus, Trash2, Search } from 'lucide-react';
+import { Star, TrendingUp, TrendingDown, Store, Plus, Trash2, Search, MapPin, Sprout } from 'lucide-react';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
+const STATES = ['Punjab', 'Tamil Nadu', 'Karnataka', 'Maharashtra', 'Kerala', 'Andhra Pradesh'];
+
 export default function Market() {
   const { user } = useApp();
+  const userState = user?.state_name || user?.region || 'Maharashtra';
   const [tab, setTab] = useState('prices');
   const [prices, setPrices] = useState([]);
   const [search, setSearch] = useState('');
   const [onlyFav, setOnlyFav] = useState(false);
   const [listings, setListings] = useState([]);
+  const [selectedState, setSelectedState] = useState('');
+  const [plantation, setPlantation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ crop: '', variety: '', pricePerKg: '', quantityKg: '', location: '', description: '' });
+
+  const activeStateQuery = selectedState === 'ALL' ? 'All' : (selectedState || userState);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) {
@@ -22,18 +29,20 @@ export default function Market() {
       setError('');
     }
     try {
-      const [pRes, lRes] = await Promise.all([
+      const [pRes, lRes, plRes] = await Promise.all([
         api.get('/api/market/prices'),
-        api.get('/api/seed-listings'),
+        api.get(`/api/seed-listings?state=${encodeURIComponent(activeStateQuery)}`),
+        api.get(`/api/seed-listings/plantation?state=${encodeURIComponent(activeStateQuery === 'All' ? userState : activeStateQuery)}`),
       ]);
       setPrices(pRes.data.prices || []);
       setListings(lRes.data.listings || []);
+      setPlantation(plRes.data || null);
     } catch (err) {
       if (!silent) setError(err.response?.data?.error || 'Could not load market data.');
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [activeStateQuery, userState]);
 
   const silentRefresh = useCallback(() => loadData(true), [loadData]);
 
@@ -183,7 +192,43 @@ export default function Market() {
         </>
       ) : (
         <div className="space-y-5">
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-gray-600 mr-1">
+                <MapPin size={14} className="text-[#2E7D32]" /> State:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedState('')}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                  selectedState === '' ? 'bg-[#2E7D32] text-white' : 'bg-white border border-gray-200 text-gray-700 hover:border-[#4CAF50]'
+                }`}
+              >
+                My State ({userState})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedState('ALL')}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                  selectedState === 'ALL' ? 'bg-[#2E7D32] text-white' : 'bg-white border border-gray-200 text-gray-700 hover:border-[#4CAF50]'
+                }`}
+              >
+                All States
+              </button>
+              {STATES.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setSelectedState(st)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                    selectedState === st ? 'bg-[#2E7D32] text-white' : 'bg-white border border-gray-200 text-gray-700 hover:border-[#4CAF50]'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+
             <button
               onClick={() => setShowForm((s) => !s)}
               className="inline-flex items-center gap-2 rounded-2xl bg-[#2E7D32] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#4CAF50]"
@@ -191,6 +236,35 @@ export default function Market() {
               <Plus size={16} /> {showForm ? 'Cancel' : 'Post Seed Listing'}
             </button>
           </div>
+
+          {plantation?.plantationGuide?.length > 0 && (
+            <div className="bg-white agro-card border border-green-200 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sprout size={18} className="text-[#2E7D32]" />
+                  <h2 className="font-extrabold text-gray-900 text-sm sm:text-base">
+                    {plantation.state} — Recommended Plantation &amp; Crops
+                  </h2>
+                </div>
+                <span className="rounded-full bg-green-50 px-3 py-1 text-[11px] font-bold text-[#2E7D32]">
+                  Soil: {plantation.soil} • {plantation.seasons}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {plantation.plantationGuide.map((item) => (
+                  <div key={item.crop} className="rounded-2xl bg-green-50/60 border border-green-100 p-3.5 space-y-1 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-[#2E7D32] text-sm">{item.crop}</span>
+                      <span className="text-[10px] font-bold text-gray-500">{item.spacing}</span>
+                    </div>
+                    <p className="font-semibold text-gray-800">{item.variety}</p>
+                    <p className="text-gray-600">Season: {item.season}</p>
+                    <p className="text-gray-500">{item.tip}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {showForm && (
             <form onSubmit={handleCreateSeed} className="bg-white agro-card border border-gray-100 p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">

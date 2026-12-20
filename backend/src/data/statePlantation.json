@@ -1,0 +1,128 @@
+{
+  "Maharashtra": {
+    "state": "Maharashtra",
+    "soil": "Black Cotton (Regur)",
+    "seasons": "Kharif (Jun–Oct), Rabi (Nov–Mar)",
+    "zoneCrops": [
+      { "name": "Zone A", "crop": "Tomato", "status": "Healthy", "health_pct": 94, "temperature": 26.5, "humidity": 64, "moisture": 68, "disease_risk": "Low", "note": "Drip irrigation active • Arka Rakshak plot" },
+      { "name": "Zone B", "crop": "Cotton", "status": "Caution", "health_pct": 74, "temperature": 29.8, "humidity": 78, "moisture": 72, "disease_risk": "Medium", "note": "Black soil plot • check whitefly traps weekly" },
+      { "name": "Zone C", "crop": "Sugarcane", "status": "Needs Attention", "health_pct": 61, "temperature": 31.4, "humidity": 52, "moisture": 42, "disease_risk": "High", "note": "Low root moisture — schedule ridge irrigation" }
+    ],
+    "plantationGuide": [
+      { "crop": "Cotton", "variety": "Mallika Bt / Ajit 155", "season": "Kharif (June–July)", "spacing": "90 x 60 cm", "waterNeeds": "Medium (Drip ideal)", "tip": "Well suited to Vidarbha/Marathwada deep black cotton soils." },
+      { "crop": "Sugarcane", "variety": "CoM-0265 (Phule 265)", "season": "Adsali / Suru", "spacing": "120 x 30 cm", "waterNeeds": "High (Subsurface drip)", "tip": "Treat cane setts with carbendazim before furrow planting." },
+      { "crop": "Tomato", "variety": "Arka Rakshak F1", "season": "Kharif & Rabi", "spacing": "90 x 45 cm", "waterNeeds": "Medium", "tip": "Triple disease-resistant hybrid popular in Pune & Nashik belts." },
+      { "crop": "Wheat", "variety": "NIAW-301 (Trimbak)", "season": "Rabi (Nov)", "spacing": "22.5 cm row", "waterNeeds": "Moderate (5–6 irrigations)", "tip": "High rust tolerance for irrigated Deccan plains." }
+    ],
+    "seeds": [
+      { "seller_name": "Ramesh Patil", "seller_type": "Farmer", "crop": "Tomato", "variety": "Arka Rakshak F1 Hybrid", "price_per_kg": 450, "quantity_kg": 20, "location": "Nashik, Maharashtra", "description": "Triple disease-resistant hybrid suited to Maharashtra black soil.", "recommended": 1 },
+      { "seller_name": "Sahyadri Krishi Kendra", "seller_type": "Certified Store", "crop": "Cotton", "variety": "Mallika Bt Cotton", "price_per_kg": 860, "quantity_kg": 45, "location": "Nagpur, Maharashtra", "description": "High boll-weight hybrid bred for rainfed & irrigated Maharashtra farms.", "recommended": 1 },
+      { "seller_name": "Baramati Cane Nursery", "seller_type": "Nursery", "crop": "Sugarcane", "variety": "CoM-0265 Single-Bud Setts", "price_per_kg": 38, "quantity_kg": 500, "location": "Pune, Maharashtra", "description": "High-sucrose drought-tolerant planting material for Western Maharashtra.", "recommended": 1 }
+    ]
+  },
+  "Punjab": {
+    "state": "Punjab",
+    "soil": "Alluvial / Loamy",
+    "seasons": "Rabi (Oct–Apr), Kharif (Jun–Oct)",
+    "zoneCrops": [
+      { "name": "Zone A", "crop": "Wheat", "status": "Healthy", "health_pct": 93, "temperature": 22.0, "humidity": 56, "moisture": 66, "disease_risk": "Low", "note": "Alluvial plain • HD-3086 optimal tillering" },
+      { "name": "Zone B", "crop": "Rice", "status": "Caution", "health_pct": 75, "temperature": 28.5, "humidity": 80, "moisture": 79, "disease_risk": "Medium", "note": "PR-126 paddy block • watch neck blast humidity" },
+      { "name": "Zone C", "crop": "Cotton", "status": "Needs Attention", "health_pct": 60, "temperature": 33.1, "humidity": 48, "moisture": 40, "disease_risk": "High", "note": "Malwa belt sandy-loam • schedule canal irrigation" }
+    ],
+    "plantationGuide": [
+      { "crop": "Wheat", "variety": "HD-3086 / PBW-824", "season": "Rabi (Late Oct–Nov)", "spacing": "20 cm rows", "waterNeeds": "Moderate (CRI + 4 stages)", "tip": "PAU-recommended yellow-rust resistant wheat varieties for Punjab." },
+      { "crop": "Rice", "variety": "PR-126 / Pusa Basmati 1121", "season": "Kharif (Mid-June)", "spacing": "20 x 15 cm", "waterNeeds": "High (AWD saves 20% water)", "tip": "PR-126 matures ~30 days faster, saving groundwater." },
+      { "crop": "Cotton", "variety": "RCH-773 BG-II", "season": "Kharif (April–May)", "spacing": "67.5 x 75 cm", "waterNeeds": "Low–Moderate", "tip": "Ideal for Bathinda/Fazilka alluvial-sandy tracts." },
+      { "crop": "Corn", "variety": "PMH-1 Hybrid Maize", "season": "Kharif & Spring", "spacing": "60 x 20 cm", "waterNeeds": "Moderate (Well-drained)", "tip": "High-yielding crop diversification alternative to paddy." }
+    ],
+    "seeds": [
+      { "seller_name": "Harpreet Singh Gill", "seller_type": "Farmer", "crop": "Wheat", "variety": "PBW-824 PAU Certified", "price_per_kg": 48, "quantity_kg": 300, "location": "Ludhiana, Punjab", "description": "Yellow-rust resistant wheat seed graded for Punjab alluvial plains.", "recommended": 1 },
+      { "seller_name": "Satluj Agro Seeds", "seller_type": "Certified Store", "crop": "Rice", "variety": "PR-126 Short-Duration Paddy", "price_per_kg": 62, "quantity_kg": 180, "location": "Amritsar, Punjab", "description": "Water-saving PAU paddy variety maturing in ~123 days.", "recommended": 1 },
+      { "seller_name": "Malwa Kisan Hub", "seller_type": "Certified Store", "crop": "Cotton", "variety": "RCH-773 BG-II", "price_per_kg": 850, "quantity_kg": 30, "location": "Bathinda, Punjab", "description": "Strong boll retention suited to Southwest Punjab.", "recommended": 1 }
+    ]
+  },
+  "Tamil Nadu": {
+    "state": "Tamil Nadu",
+    "soil": "Red Loamy & Delta Alluvial",
+    "seasons": "Kuruvai (Jun), Samba (Aug), Navarai (Dec)",
+    "zoneCrops": [
+      { "name": "Zone A", "crop": "Rice", "status": "Healthy", "health_pct": 92, "temperature": 29.0, "humidity": 71, "moisture": 74, "disease_risk": "Low", "note": "Cauvery delta paddy • CO-51 uniform stand" },
+      { "name": "Zone B", "crop": "Banana", "status": "Caution", "health_pct": 76, "temperature": 30.5, "humidity": 76, "moisture": 69, "disease_risk": "Medium", "note": "Grand Naine suckers • check lower leaves for Sigatoka" },
+      { "name": "Zone C", "crop": "Chilli", "status": "Needs Attention", "health_pct": 62, "temperature": 32.8, "humidity": 55, "moisture": 41, "disease_risk": "High", "note": "Dry red-loam block • monitor thrips & leaf curl" }
+    ],
+    "plantationGuide": [
+      { "crop": "Rice", "variety": "CO-51 / ADT-45", "season": "Kuruvai & Samba", "spacing": "20 x 10 cm (SRI 25x25)", "waterNeeds": "High", "tip": "TNAU short-duration fine-grain paddy with strong blast tolerance." },
+      { "crop": "Banana", "variety": "Grand Naine / Poovan", "season": "Year-round (Peak Jun–Sep)", "spacing": "1.8 x 1.8 m", "waterNeeds": "High (Fertigation ideal)", "tip": "Use tissue-culture plants in red loamy belts like Trichy & Erode." },
+      { "crop": "Sugarcane", "variety": "CO-86032", "season": "Main (Dec–Feb)", "spacing": "150 x 45 cm", "waterNeeds": "High", "tip": "High cane tonnage & ratoon vigour developed at SBI Coimbatore." },
+      { "crop": "Chilli", "variety": "Ramanathapuram Gundu / K2", "season": "Rabi / Sep–Oct", "spacing": "60 x 45 cm", "waterNeeds": "Moderate", "tip": "Prized high-pungency cultivar suited to southern TN black/red soils." }
+    ],
+    "seeds": [
+      { "seller_name": "Murugan Agri Nursery", "seller_type": "Nursery", "crop": "Banana", "variety": "Grand Naine Tissue Culture", "price_per_kg": 185, "quantity_kg": 120, "location": "Coimbatore, Tamil Nadu", "description": "Virus-indexed tissue-cultured suckers for uniform bunch harvest.", "recommended": 1 },
+      { "seller_name": "Cauvery Seed Co-op", "seller_type": "Certified Store", "crop": "Rice", "variety": "CO-51 TNAU Certified", "price_per_kg": 58, "quantity_kg": 250, "location": "Thanjavur, Tamil Nadu", "description": "110-day Kuruvai paddy seed with high milling recovery.", "recommended": 1 },
+      { "seller_name": "Madurai Spice Growers", "seller_type": "Farmer", "crop": "Chilli", "variety": "Ramanathapuram Gundu (K2)", "price_per_kg": 720, "quantity_kg": 18, "location": "Madurai, Tamil Nadu", "description": "Authentic pungent coastal/red-soil chilli seed lot.", "recommended": 1 }
+    ]
+  },
+  "Karnataka": {
+    "state": "Karnataka",
+    "soil": "Red & Black Mixed",
+    "seasons": "Mungaru / Kharif (Jun–Sep), Hingaru / Rabi (Oct–Feb)",
+    "zoneCrops": [
+      { "name": "Zone A", "crop": "Tomato", "status": "Healthy", "health_pct": 95, "temperature": 25.5, "humidity": 63, "moisture": 67, "disease_risk": "Low", "note": "Kolar/Bengaluru highland block • Arka Samrat F1" },
+      { "name": "Zone B", "crop": "Corn", "status": "Caution", "health_pct": 77, "temperature": 27.6, "humidity": 68, "moisture": 64, "disease_risk": "Medium", "note": "Davangere maize belt • watch Fall Armyworm" },
+      { "name": "Zone C", "crop": "Mango", "status": "Healthy", "health_pct": 88, "temperature": 28.4, "humidity": 59, "moisture": 54, "disease_risk": "Low", "note": "Orchard drip active • panicle flush protected" }
+    ],
+    "plantationGuide": [
+      { "crop": "Corn", "variety": "NAH-1137 (Hema)", "season": "Kharif (June–July)", "spacing": "60 x 20 cm", "waterNeeds": "Moderate", "tip": "UAS Bengaluru hybrid tailored for Davangere & Haveri red-black belts." },
+      { "crop": "Tomato", "variety": "Arka Samrat / Arka Rakshak", "season": "All seasons", "spacing": "90 x 45 cm", "waterNeeds": "Medium", "tip": "IIHR Bengaluru triple-resistant tomato ideal for Kolar & Mandya." },
+      { "crop": "Sugarcane", "variety": "CO-62175", "season": "Special (Jul–Aug) & Main", "spacing": "120 x 30 cm", "waterNeeds": "High", "tip": "Mandya Cauvery basin benchmark cane variety." },
+      { "crop": "Mango", "variety": "Alphonso / Mallika Grafts", "season": "Monsoon planting (Jul–Aug)", "spacing": "10 x 10 m", "waterNeeds": "Low–Moderate (established)", "tip": "Thrives in well-drained Karnataka red loams." }
+    ],
+    "seeds": [
+      { "seller_name": "IIHR Krishi Kendra", "seller_type": "Certified Store", "crop": "Tomato", "variety": "Arka Samrat Triple-Resistant", "price_per_kg": 490, "quantity_kg": 15, "location": "Bengaluru, Karnataka", "description": "Bred by IIHR for Karnataka red soils — resists ToLCV & Early Blight.", "recommended": 1 },
+      { "seller_name": "Deccan Maize Farmers", "seller_type": "Farmer", "crop": "Corn", "variety": "NAH-1137 (Hema Hybrid)", "price_per_kg": 210, "quantity_kg": 90, "location": "Davangere, Karnataka", "description": "High-yielding yellow grain maize suited to rainfed & irrigated plots.", "recommended": 1 },
+      { "seller_name": "Cauvery Nursery Mandya", "seller_type": "Nursery", "crop": "Sugarcane", "variety": "CO-62175 Healthy Setts", "price_per_kg": 36, "quantity_kg": 400, "location": "Mandya, Karnataka", "description": "Disease-free two-bud sugarcane setts for Mandya basin farms.", "recommended": 1 }
+    ]
+  },
+  "Kerala": {
+    "state": "Kerala",
+    "soil": "Laterite & Forest Loam",
+    "seasons": "Virippu (Apr–Sep), Mundakan (Sep–Jan), Puncha (Dec–Apr)",
+    "zoneCrops": [
+      { "name": "Zone A", "crop": "Banana", "status": "Healthy", "health_pct": 93, "temperature": 27.8, "humidity": 81, "moisture": 76, "disease_risk": "Medium", "note": "Nendran orchard • mulch active, monitor Sigatoka" },
+      { "name": "Zone B", "crop": "Rice", "status": "Healthy", "health_pct": 89, "temperature": 28.1, "humidity": 84, "moisture": 82, "disease_risk": "Low", "note": "Kuttanad/Palakkad paddy • Uma MO-16 thriving" },
+      { "name": "Zone C", "crop": "Mango", "status": "Caution", "health_pct": 71, "temperature": 29.0, "humidity": 79, "moisture": 62, "disease_risk": "Medium", "note": "Tropical humid block • guard flowering panicles" }
+    ],
+    "plantationGuide": [
+      { "crop": "Banana", "variety": "Nendran (Nedunendran)", "season": "Aug–Nov / Apr–May", "spacing": "2.0 x 2.0 m", "waterNeeds": "High (Good drainage vital)", "tip": "Kerala's flagship variety; trench drainage prevents rhizome rot." },
+      { "crop": "Rice", "variety": "Uma (MO-16) / Jyothi", "season": "Virippu & Mundakan", "spacing": "20 x 15 cm", "waterNeeds": "High", "tip": "KAU-released non-lodging red-kerneled rice suited to laterite wetlands." },
+      { "crop": "Mango", "variety": "Prior / Neelam Coastal Grafts", "season": "Onset of Southwest Monsoon", "spacing": "9 x 9 m", "waterNeeds": "Low–Moderate", "tip": "Prune inner canopy to cut fungal anthracnose during monsoon." },
+      { "crop": "Chilli", "variety": "Anugraha / Ujwala", "season": "Post-monsoon (Sep–Dec)", "spacing": "45 x 45 cm", "waterNeeds": "Moderate", "tip": "Bacterial-wilt tolerant KAU chillies for Kerala home/market gardens." }
+    ],
+    "seeds": [
+      { "seller_name": "Malabar Tissue Labs", "seller_type": "Nursery", "crop": "Banana", "variety": "Nendran Tissue-Culture Plantlets", "price_per_kg": 195, "quantity_kg": 150, "location": "Thrissur, Kerala", "description": "Uniform, bunchy-top-free Nendran suckers ideal for Kerala laterite soils.", "recommended": 1 },
+      { "seller_name": "Palakkad Paddy Collective", "seller_type": "Farmer", "crop": "Rice", "variety": "Uma (MO-16) KAU Seed", "price_per_kg": 54, "quantity_kg": 220, "location": "Palakkad, Kerala", "description": "High-yielding red matta rice seed suited to Virippu & Mundakan seasons.", "recommended": 1 },
+      { "seller_name": "Idukki Spice Nursery", "seller_type": "Nursery", "crop": "Chilli", "variety": "Ujwala Wilt-Resistant Seed", "price_per_kg": 640, "quantity_kg": 12, "location": "Idukki, Kerala", "description": "Cluster-bearing chilli bred by KAU for high-rainfall laterite slopes.", "recommended": 1 }
+    ]
+  },
+  "Andhra Pradesh": {
+    "state": "Andhra Pradesh",
+    "soil": "Black & Coastal Alluvial",
+    "seasons": "Kharif / Sarva (Jun–Nov), Rabi / Dalwa (Nov–Mar)",
+    "zoneCrops": [
+      { "name": "Zone A", "crop": "Chilli", "status": "Healthy", "health_pct": 94, "temperature": 30.2, "humidity": 66, "moisture": 65, "disease_risk": "Low", "note": "Guntur black-cotton plot • Sannam S4 flowering" },
+      { "name": "Zone B", "crop": "Rice", "status": "Healthy", "health_pct": 88, "temperature": 29.4, "humidity": 74, "moisture": 78, "disease_risk": "Low", "note": "Krishna-Godavari delta • BPT-5204 uniform panicles" },
+      { "name": "Zone C", "crop": "Cotton", "status": "Needs Attention", "health_pct": 63, "temperature": 32.5, "humidity": 54, "moisture": 43, "disease_risk": "High", "note": "Dryland cotton block • schedule supplemental irrigation" }
+    ],
+    "plantationGuide": [
+      { "crop": "Chilli", "variety": "Guntur Sannam S4 / Teja", "season": "Kharif (Aug–Sep transplant)", "spacing": "75 x 30 cm", "waterNeeds": "Moderate (Drip boosts yield 25%)", "tip": "Thrives in Guntur & Prakasam well-drained black clays." },
+      { "crop": "Rice", "variety": "BPT-5204 (Samba Mahsuri)", "season": "Kharif (July–Nov)", "spacing": "20 x 15 cm", "waterNeeds": "High", "tip": "Fine-grain AP export favorite suited to coastal delta alluvial soils." },
+      { "crop": "Mango", "variety": "Banganapalli (Benishan)", "season": "Monsoon planting (Jul–Sep)", "spacing": "10 x 10 m", "waterNeeds": "Low–Moderate", "tip": "Iconic Nuzvid/Rayalaseema table mango variety." },
+      { "crop": "Cotton", "variety": "Narasimha / Jadoo BG-II", "season": "Kharif (June–July)", "spacing": "90 x 45 cm", "waterNeeds": "Medium", "tip": "Intercrop with redgram (6:1) for drought resilience." }
+    ],
+    "seeds": [
+      { "seller_name": "Guntur Chilli Exchange", "seller_type": "Certified Store", "crop": "Chilli", "variety": "Guntur Sannam S4 Certified", "price_per_kg": 790, "quantity_kg": 25, "location": "Guntur, Andhra Pradesh", "description": "High-ASTA deep red pods with thrips & viral tolerance.", "recommended": 1 },
+      { "seller_name": "Krishna Delta Agro", "seller_type": "Certified Store", "crop": "Rice", "variety": "BPT-5204 (Samba Mahsuri)", "price_per_kg": 56, "quantity_kg": 280, "location": "Vijayawada, Andhra Pradesh", "description": "Medium-slender fine rice seed bred at Bapatla for delta soils.", "recommended": 1 },
+      { "seller_name": "Nuzvid Orchard Grafts", "seller_type": "Nursery", "crop": "Mango", "variety": "Banganapalli Grafted Saplings", "price_per_kg": 140, "quantity_kg": 100, "location": "Nuzvid, Andhra Pradesh", "description": "True-to-type GI mango grafts for Rayalaseema & Coastal AP.", "recommended": 1 }
+    ]
+  }
+}

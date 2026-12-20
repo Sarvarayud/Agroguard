@@ -1,6 +1,42 @@
 import CROP_DISEASES from '../data/cropDiseases.json';
+import STATE_PLANTATION from '../data/statePlantation.json';
 
 const DB_KEY = 'agroguard_standalone_db_v1';
+const AVAILABLE_STATES = Object.keys(STATE_PLANTATION);
+
+function resolveStateKey(rawState) {
+  if (!rawState) return 'Maharashtra';
+  const lower = String(rawState).trim().toLowerCase();
+  return (
+    AVAILABLE_STATES.find((k) => k.toLowerCase() === lower) ||
+    AVAILABLE_STATES.find((k) => lower.includes(k.toLowerCase()) || k.toLowerCase().includes(lower)) ||
+    'Maharashtra'
+  );
+}
+
+function buildAllRegionalSeeds() {
+  const all = [];
+  let idx = 1;
+  for (const entry of Object.values(STATE_PLANTATION)) {
+    for (const s of entry.seeds || []) {
+      all.push({
+        id: `seed-reg-${idx++}`,
+        seller_id: 'system',
+        seller_name: s.seller_name,
+        seller_type: s.seller_type,
+        crop: s.crop,
+        variety: s.variety,
+        price_per_kg: s.price_per_kg,
+        quantity_kg: s.quantity_kg,
+        location: s.location,
+        description: s.description,
+        recommended: s.recommended ? 1 : 0,
+        created_at: new Date().toISOString(),
+      });
+    }
+  }
+  return all;
+}
 
 const FARMING_REGIONS = [
   { name: 'Punjab', state: 'Punjab', district: 'Ludhiana', lat: 30.901, lon: 75.8573, soil: 'Alluvial / Loamy', temp: 25, humidity: 58, rainProb: 15 },
@@ -93,10 +129,7 @@ function createInitialDb() {
       { id: 'tx-4', type: 'expense', category: 'Seeds & Labor', crop: 'Rice', amount: 9400, notes: 'Transplanting crew', tx_date: today, created_at: new Date().toISOString() },
     ],
     favorites: ['Tomato', 'Wheat'],
-    seedListings: [
-      { id: 'seed-1', seller_id: 'system', seller_name: 'Kisan Seed Co-op', seller_type: 'Certified Store', crop: 'Tomato', variety: 'Arka Rakshak F1', price_per_kg: 1450, quantity_kg: 25, location: 'Pune, Maharashtra', description: 'Triple disease-resistant high-yield hybrid.', recommended: 1, created_at: new Date().toISOString() },
-      { id: 'seed-2', seller_id: 'system', seller_name: 'Green Valley Nursery', seller_type: 'Certified Store', crop: 'Wheat', variety: 'HD-2967 Certified', price_per_kg: 52, quantity_kg: 200, location: 'Ludhiana, Punjab', description: 'Rust-tolerant high-tillering variety.', recommended: 1, created_at: new Date().toISOString() },
-    ],
+    seedListings: buildAllRegionalSeeds(),
     schemeApplications: {},
     diseaseReports: [],
     yieldPredictions: [],
@@ -458,6 +491,13 @@ export async function handleStandaloneRequest(config) {
         latitude: picked.lat,
         longitude: picked.lon,
       });
+      const stateData = STATE_PLANTATION[resolveStateKey(picked.state)];
+      if (stateData?.zoneCrops) {
+        stateData.zoneCrops.forEach((zc) => {
+          const z = db.zones.find((item) => item.name === zc.name);
+          if (z) Object.assign(z, zc);
+        });
+      }
       saveDb(db);
       return makeResponse(config, 200, { detected: picked, user: db.user });
     }
@@ -732,7 +772,37 @@ export async function handleStandaloneRequest(config) {
     return makeResponse(config, 200, { favorites: db.favorites });
   }
   if (path === '/api/seed-listings' && method === 'GET') {
-    return makeResponse(config, 200, { listings: db.seedListings });
+    const existingKeys = new Set(db.seedListings.map((l) => `${l.location}|${l.variety}`));
+    for (const s of buildAllRegionalSeeds()) {
+      if (!existingKeys.has(`${s.location}|${s.variety}`)) db.seedListings.push(s);
+    }
+    const stateParam = searchParams.get('state');
+    let filtered = db.seedListings;
+    if (stateParam && stateParam !== 'All') {
+      const cleanState = resolveStateKey(stateParam).toLowerCase();
+      filtered = filtered.filter(
+        (l) => String(l.location || '').toLowerCase().includes(cleanState) || l.seller_id === db.user.id
+      );
+    }
+    return makeResponse(config, 200, {
+      listings: filtered,
+      activeState: stateParam === 'All' ? 'All' : resolveStateKey(stateParam || db.user.state_name || db.user.region),
+      availableStates: AVAILABLE_STATES,
+    });
+  }
+  if (path === '/api/seed-listings/plantation' && method === 'GET') {
+    const stateParam = searchParams.get('state');
+    const key = stateParam && stateParam !== 'All'
+      ? resolveStateKey(stateParam)
+      : resolveStateKey(db.user.state_name || db.user.region);
+    const data = STATE_PLANTATION[key];
+    return makeResponse(config, 200, {
+      state: data.state,
+      soil: data.soil,
+      seasons: data.seasons,
+      plantationGuide: data.plantationGuide || [],
+      availableStates: AVAILABLE_STATES,
+    });
   }
   if (path === '/api/seed-listings/mine' && method === 'GET') {
     return makeResponse(config, 200, { listings: db.seedListings.filter((l) => l.seller_id === db.user.id) });
