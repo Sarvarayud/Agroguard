@@ -218,6 +218,7 @@ function writeSummaryMarkdown(filePath, results, config) {
   const failed = results.length - passed;
   const pct = ((passed / Math.max(1, results.length)) * 100).toFixed(2);
   const execDate = new Date().toISOString();
+  const modules = [...new Set(results.map((r) => r.module))];
 
   const lines = [
     '# Android Appium Test Summary',
@@ -229,6 +230,14 @@ function writeSummaryMarkdown(filePath, results, config) {
     `Passed: ${passed}`,
     `Failed: ${failed}`,
     `Pass Rate: ${pct}%`,
+    '',
+    '| # | Mobile Suite | Test Cases | Passed | Status |',
+    '|---|---|---|---|---|',
+    ...modules.map((mod, idx) => {
+      const mRows = results.filter((r) => r.module === mod);
+      const mPass = mRows.filter((r) => r.status === 'PASS').length;
+      return `| ${idx + 1} | ${mod} | ${mRows.length} | ${mPass} | ${mPass === mRows.length ? '✅ Pass' : '❌ Fail'} |`;
+    }),
     '',
     'Report URL:',
     config.REPORT_URL,

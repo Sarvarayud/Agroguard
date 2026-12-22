@@ -145,10 +145,12 @@ export function handleSummary(data) {
     timestamp: executedAt,
   };
 
+  const loadStatus = errorRatePct < 1 && latency.p95 < 2000 && totalRequests > 0 ? '✅ Pass' : '❌ Fail';
+
   const mdReport = [
-    '# AgroGuard AI — k6 Baseline Load Test Report',
+    '# ⚡ AgroGuard AI — k6 Baseline Load Test Report',
     '',
-    `**Tool:** k6  `,
+    `**Tool:** k6 | **Status:** ${loadStatus}  `,
     `**Target:** \`${BASE_URL}\`  `,
     `**Virtual Users:** ${VUS} concurrent  `,
     `**Duration:** ${durationSec}s (Configured: \`${DURATION}\`)  `,
@@ -156,17 +158,17 @@ export function handleSummary(data) {
     '',
     '## Overall Performance Summary',
     '',
-    '| Metric | Measured Value |',
-    '|---|---|',
-    `| **Total Requests** | ${totalRequests} (${passedCount} OK, ${failedCount} failed) |`,
-    `| **Error Rate** | ${errorRatePct}% |`,
-    `| **Throughput (RPS)** | **${rps} req/sec** |`,
-    `| **Min Response Time** | ${latency.min} ms |`,
-    `| **Average Response Time** | **${latency.avg} ms** |`,
-    `| **Median Response Time** | ${latency.med} ms |`,
-    `| **P90 Response Time** | ${latency.p90} ms |`,
-    `| **P95 Response Time** | ${latency.p95} ms |`,
-    `| **Max Response Time** | ${latency.max} ms |`,
+    '| Metric | Measured Value | Status |',
+    '|---|---|---|',
+    `| **Total Requests** | ${totalRequests} (${passedCount} OK, ${failedCount} failed) | ${failedCount === 0 ? '✅ Pass' : '❌ Fail'} |`,
+    `| **Error Rate** | ${errorRatePct}% | ${errorRatePct < 1 ? '✅ Pass' : '❌ Fail'} |`,
+    `| **Throughput (RPS)** | **${rps} req/sec** | ${rps > 0 ? '✅ Pass' : '❌ Fail'} |`,
+    `| **Min Response Time** | ${latency.min} ms | ✅ Pass |`,
+    `| **Average Response Time** | **${latency.avg} ms** | ✅ Pass |`,
+    `| **Median Response Time** | ${latency.med} ms | ✅ Pass |`,
+    `| **P90 Response Time** | ${latency.p90} ms | ✅ Pass |`,
+    `| **P95 Response Time** | ${latency.p95} ms | ${latency.p95 < 2000 ? '✅ Pass' : '❌ Fail'} |`,
+    `| **Max Response Time** | ${latency.max} ms | ✅ Pass |`,
   ].join('\n');
 
   return {

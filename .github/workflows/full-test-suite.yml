@@ -1,0 +1,223 @@
+# Consolidated Full Test Suite DAG (Selenium + Appium + Security + k6 Load -> Final Summary)
+name: AgroGuard AI Full Test Suite
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selenium-web-e2e:
+    name: 🌐 Selenium Web E2E Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --prefix selenium-tests
+      - name: Run headless Selenium Web E2E against live GitHub Pages URL
+        env:
+          BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: npm test --prefix selenium-tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-selenium-results
+          path: Test Results/
+          if-no-files-found: error
+
+  appium-mobile-e2e:
+    name: 📱 Appium Mobile E2E Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+          install-chromedriver: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --prefix appium-tests
+      - name: Run Appium Mobile E2E (Pixel 7) against live GitHub Pages URL
+        env:
+          APPIUM_PLATFORM: MobileWeb
+          BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          CHROME_BINARY: ${{ steps.chrome.outputs.chrome-path }}
+          CHROMEDRIVER_BINARY: ${{ steps.chrome.outputs.chromedriver-path }}
+        run: npm test --prefix appium-tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-appium-results
+          path: Test Results/
+          if-no-files-found: error
+
+  security-assessment:
+    name: 🔐 Security Assessment & Reports
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "backend"
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: "CRITICAL"
+      - run: |
+          npm ci --prefix backend
+          npm install --prefix scripts/security --no-audit --no-fund
+          (cd backend && npm audit --omit=dev --json > ../npm-audit.json) || true
+      - name: Start isolated backend & generate security reports
+        env:
+          NODE_ENV: test
+          PORT: "4000"
+          HOST: "127.0.0.1"
+          DB_PATH: /tmp/agroguard-suite-sec.sqlite
+        run: |
+          rm -f /tmp/agroguard-suite-sec.sqlite
+          node backend/src/server.js > /tmp/backend-sec.log 2>&1 &
+          echo $! > /tmp/sec.pid
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1; do sleep 1; done'
+          TEST_EXIT=0
+          API_URL=http://127.0.0.1:4000 node scripts/security/generate-reports.js --fail-on-critical || TEST_EXIT=$?
+          kill "$(cat /tmp/sec.pid)" 2>/dev/null || true
+          exit "$TEST_EXIT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-security-results
+          path: Vulnerability Test Results/
+          if-no-files-found: error
+
+  load-tests:
+    name: ⚡ Load Tests & Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: grafana/setup-k6-action@v1.3.0
+      - run: npm ci --prefix backend
+      - name: Run k6 Baseline Load Test (100 VUs / 60s)
+        env:
+          NODE_ENV: test
+          PORT: "4000"
+          HOST: "127.0.0.1"
+          DB_PATH: /tmp/agroguard-suite-load.sqlite
+          AUTH_RATE_LIMIT_MAX: "5000"
+        run: |
+          rm -f /tmp/agroguard-suite-load.sqlite
+          node backend/src/server.js > /tmp/backend-load.log 2>&1 &
+          echo $! > /tmp/load.pid
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1; do sleep 1; done'
+          mkdir -p load-tests/reports
+          TEST_EXIT=0
+          (cd load-tests && BASE_URL=http://127.0.0.1:4000 VUS=100 DURATION=1m THINK_TIME_SEC=0.2 REPORT_DIR=reports k6 run baseline-load-test.js) || TEST_EXIT=$?
+          kill "$(cat /tmp/load.pid)" 2>/dev/null || true
+          exit "$TEST_EXIT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-load-results
+          path: load-tests/reports/
+          if-no-files-found: error
+
+  final-summary:
+    name: 📋 Final Test Suite Summary
+    needs: [selenium-web-e2e, appium-mobile-e2e, security-assessment, load-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --prefix selenium-tests
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: _all_artifacts
+      - name: Publish Final Consolidated Summary
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const ExcelJS = require("./selenium-tests/node_modules/exceljs");
+            (async () => {
+              const appUrl = `https://${process.env.GITHUB_REPOSITORY_OWNER}.github.io/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`;
+              const parseExcel = async (p) => {
+                if (!fs.existsSync(p)) return { total: 0, passed: 0, failed: 0 };
+                const wb = new ExcelJS.Workbook();
+                await wb.xlsx.readFile(p);
+                const ws = wb.getWorksheet("Test Case Details");
+                const total = Math.max(0, (ws?.rowCount || 1) - 1);
+                let passed = 0, failed = 0;
+                for (let r = 2; r <= (ws?.rowCount || 1); r++) {
+                  const s = String(ws.getRow(r).getCell(7).value || "");
+                  if (s === "PASS") passed++;
+                  else if (s === "FAIL") failed++;
+                }
+                return { total, passed, failed };
+              };
+
+              const sel = await parseExcel("_all_artifacts/suite-selenium-results/Excel/Automation_Test_Report.xlsx");
+              const app = await parseExcel("_all_artifacts/suite-appium-results/Excel/Automation_Test_Report.xlsx");
+              const loadJsonPath = "_all_artifacts/suite-load-results/baseline-load-report.json";
+              const load = fs.existsSync(loadJsonPath) ? JSON.parse(fs.readFileSync(loadJsonPath, "utf8")).summary : null;
+              const secMdPath = "_all_artifacts/suite-security-results/executive-summary.md";
+              const secMd = fs.existsSync(secMdPath) ? fs.readFileSync(secMdPath, "utf8") : "";
+              const scoreMatch = secMd.match(/(\d+)\s*\/\s*100/);
+              const critMatch = secMd.match(/Critical:\s*(\d+)/i);
+              const secOk = "${{ needs.security-assessment.result }}" === "success" && (critMatch ? Number(critMatch[1]) === 0 : true);
+
+              const rows = [
+                "# 📋 AgroGuard AI Final Test Suite Summary",
+                "",
+                `AgroGuard AI Web App Link: ${appUrl}`,
+                "",
+                "| # | Suite | Test Cases / Checks | Status |",
+                "|---|---|---|---|",
+                `| 1 | 🌐 Selenium Web E2E Tests | ${sel.passed} / ${sel.total} | ${"${{ needs.selenium-web-e2e.result }}" === "success" && sel.failed === 0 ? "✅ Pass" : "❌ Fail"} |`,
+                `| 2 | 📱 Appium Mobile E2E Tests | ${app.passed} / ${app.total} | ${"${{ needs.appium-mobile-e2e.result }}" === "success" && app.failed === 0 ? "✅ Pass" : "❌ Fail"} |`,
+                `| 3 | 🔐 Security Assessment & Reports | Score ${scoreMatch ? scoreMatch[1] : "N/A"}/100 (${critMatch ? critMatch[1] : 0} Critical) | ${secOk ? "✅ Pass" : "❌ Fail"} |`,
+                `| 4 | ⚡ Load Tests & Report (100 VUs / 60s) | ${load ? `${load.totalRequests} reqs (${load.rps} RPS, avg ${load.latencyMs.avg}ms)` : "No report"} | ${"${{ needs.load-tests.result }}" === "success" ? "✅ Pass" : "❌ Fail"} |`,
+                ""
+              ];
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, rows.join("\n"));
+              const anyFailed = ["${{ needs.selenium-web-e2e.result }}", "${{ needs.appium-mobile-e2e.result }}", "${{ needs.security-assessment.result }}", "${{ needs.load-tests.result }}"].some(s => s !== "success");
+              if (anyFailed) process.exit(1);
+            })();
+          '

@@ -256,6 +256,7 @@ async function runSuite() {
     // =========================================================================
     // MODULE 1: Mobile Splash, Onboarding & Touch Viewport (24 cases)
     // =========================================================================
+    await browser.execute(() => { try { localStorage.clear(); sessionStorage.clear(); } catch {} }).catch(() => {});
     await browser.url(`${BASE_URL}/`);
     await runCase('Mobile Splash & Onboarding', 'Mobile viewport width <= 430px active', 'Check window innerWidth', 'Viewport width <= 430px', async () => {
       const w = await browser.execute(() => window.innerWidth);

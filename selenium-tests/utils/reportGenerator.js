@@ -196,6 +196,7 @@ function writeSummaryMarkdown(filePath, results, displayUrl) {
   const failedList = results.filter((r) => r.status === 'FAIL');
   const skipped = results.filter((r) => r.status === 'SKIP').length;
   const pct = ((passed / Math.max(1, results.length)) * 100).toFixed(2);
+  const modules = [...new Set(results.map((r) => r.module))];
 
   const lines = [
     '# Live GitHub Pages E2E Test Summary',
@@ -208,6 +209,15 @@ function writeSummaryMarkdown(filePath, results, displayUrl) {
     `Failed: ${failedList.length}`,
     `Skipped: ${skipped}`,
     `Pass Percentage: ${pct}%`,
+    '',
+    '| # | Suite / Module | Test Cases | Passed | Status |',
+    '|---|---|---|---|---|',
+    ...modules.map((mod, idx) => {
+      const mRows = results.filter((r) => r.module === mod);
+      const mPass = mRows.filter((r) => r.status === 'PASS').length;
+      const mOk = mPass === mRows.length;
+      return `| ${idx + 1} | ${mod} | ${mRows.length} | ${mPass} | ${mOk ? '✅ Pass' : '❌ Fail'} |`;
+    }),
     '',
     'Failed Tests:',
   ];
