@@ -1,0 +1,68 @@
+# Backend API & Python AI/ML Parameterized Pytest Suite (320+ Test Cases)
+name: Backend API & ML Unit Tests (Pytest)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-ml-pytest:
+    name: 🧪 Backend API & ML Unit Tests (Pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend & Python ML dependencies
+        run: |
+          npm ci --prefix backend
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pytest
+
+      - name: Run 321 parameterized Pytest checks
+        run: |
+          python ai/yield_prediction/train.py
+          mkdir -p "Test Results/Pytest"
+          python -m pytest tests/test_backend_api_and_ml.py -q --tb=short --junitxml="Test Results/Pytest/junit-results.xml"
+
+      - name: Publish Pytest Summary to GitHub Actions
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const xml = fs.existsSync("Test Results/Pytest/junit-results.xml") ? fs.readFileSync("Test Results/Pytest/junit-results.xml", "utf8") : "";
+            const m = xml.match(/<testsuite[^>]*tests="(\d+)"[^>]*errors="(\d+)"[^>]*failures="(\d+)"[^>]*skipped="(\d+)"/);
+            const total = m ? Number(m[1]) : 0;
+            const failed = m ? Number(m[2]) + Number(m[3]) : 1;
+            const skipped = m ? Number(m[4]) : 0;
+            const passed = Math.max(0, total - failed - skipped);
+            const md = [
+              "# 🧪 Backend API & ML Unit Tests (Pytest)",
+              "",
+              "| # | Suite | Test Cases | Passed | Status |",
+              "|---|---|---|---|---|",
+              `| 1 | FastAPI, ML Yield, Crop Dataset & Live Express API | ${total} | ${passed} | ${failed === 0 && passed >= 300 ? "✅ Pass" : "❌ Fail"} |`,
+              ""
+            ].join("\n");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+          '
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-ml-pytest-results
+          path: Test Results/Pytest/
+          if-no-files-found: error

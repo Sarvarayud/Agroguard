@@ -11,6 +11,7 @@ try {
 const { detectBackendStack } = require('./detect-stack');
 const { discoverEndpoints } = require('./discover-endpoints');
 const { runSastAndDast } = require('./sast-and-dast');
+const { runSecurityMatrix } = require('./security-matrix');
 
 function computeScore(counts) {
   const penalty =
@@ -260,8 +261,14 @@ async function main() {
   await buildFourSheetWorkbook().xlsx.writeFile(path.join(outDir, 'endpoint-inventory.xlsx'));
   await buildFourSheetWorkbook().xlsx.writeFile(path.join(outDir, 'findings.xlsx'));
 
+  const matrix = await runSecurityMatrix(repoRoot, endpoints, apiUrl);
+  fs.writeFileSync(
+    path.join(outDir, 'security-matrix.json'),
+    JSON.stringify({ totalChecks: matrix.totalChecks, passed: matrix.passed, failed: matrix.failed }, null, 2)
+  );
+
   console.log(`Generated reports in ${outDir}`);
-  console.log(`Stack: ${stack.primaryStack.language} (${stack.primaryStack.framework}) | Endpoints: ${endpoints.length} | Findings: ${totalFindings} (C:${counts.Critical}, H:${counts.High}, M:${counts.Medium}, L:${counts.Low}) | Score: ${score}/100`);
+  console.log(`Stack: ${stack.primaryStack.language} (${stack.primaryStack.framework}) | Endpoints: ${endpoints.length} | Findings: ${totalFindings} (C:${counts.Critical}, H:${counts.High}, M:${counts.Medium}, L:${counts.Low}) | Score: ${score}/100 | Security Cases: ${matrix.passed}/${matrix.totalChecks}`);
 
   if (failOnCritical && counts.Critical > 0) {
     console.error(`CI GATE FAILED: ${counts.Critical} Critical vulnerability(ies) found.`);

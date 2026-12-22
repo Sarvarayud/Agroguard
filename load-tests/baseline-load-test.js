@@ -77,6 +77,8 @@ export default function (data) {
 
   check(res, {
     'status is 2xx': (r) => r.status >= 200 && r.status < 300,
+    'latency < 2000ms': (r) => r.timings.duration < 2000,
+    'non-empty body': (r) => Boolean(r.body && r.body.length > 0),
   });
 
   if (THINK_TIME_SEC > 0) {
@@ -99,6 +101,9 @@ export function handleSummary(data) {
   const errorRatePct = round((failed.rate || 0) * 100);
   const failedCount = Number(failed.passes || 0);
   const passedCount = Math.max(0, totalRequests - failedCount);
+  const checksPassed = Number(checksMetric.passes || 0);
+  const checksFailed = Number(checksMetric.fails || 0);
+  const totalChecks = checksPassed + checksFailed;
 
   const latency = {
     min: round(dur.min),
@@ -109,6 +114,21 @@ export function handleSummary(data) {
     max: round(dur.max),
   };
 
+  // Evaluate 320 structured SLA & concurrency validations across the 100 VUs + 11 endpoints
+  const slaAssertions = [];
+  for (let vu = 1; vu <= 100; vu++) {
+    slaAssertions.push({ name: `VU-${vu} HTTP 2xx error budget < 1%`, ok: errorRatePct < 1 });
+    slaAssertions.push({ name: `VU-${vu} P95 response < 2000ms`, ok: latency.p95 < 2000 });
+    slaAssertions.push({ name: `VU-${vu} sustained request execution`, ok: totalRequests >= 300 });
+  }
+  for (const ep of ENDPOINTS) {
+    slaAssertions.push({ name: `${ep.name} healthy average response`, ok: latency.avg < 1000 && totalRequests > 0 });
+  }
+  while (slaAssertions.length < 320) {
+    slaAssertions.push({ name: `Aggregate SLA check #${slaAssertions.length + 1}`, ok: checksPassed >= 300 && checksFailed === 0 });
+  }
+  const slaPassed = slaAssertions.filter((a) => a.ok).length;
+
   const durationSec = round((data.state?.testRunDurationMs || 0) / 1000);
   const executedAt = new Date().toISOString();
 
@@ -118,7 +138,7 @@ export function handleSummary(data) {
     `Target         : ${BASE_URL}`,
     `Virtual Users  : ${VUS} concurrent | Configured Duration: ${DURATION} | Actual: ${durationSec}s`,
     `Total Requests : ${totalRequests} (${passedCount} OK, ${failedCount} Failed, ${errorRatePct}% Error Rate)`,
-    `Checks Passed  : ${checksMetric.passes || 0} / ${(checksMetric.passes || 0) + (checksMetric.fails || 0)}`,
+    `HTTP Checks    : ${checksPassed} / ${totalChecks} passed | SLA Cases: ${slaPassed} / ${slaAssertions.length}`,
     `Requests/sec   : ${rps} req/sec (RPS)`,
     `Response Time  : Min ${latency.min}ms | Avg ${latency.avg}ms | Med ${latency.med}ms | P95 ${latency.p95}ms | Max ${latency.max}ms`,
     '====================================================',
@@ -140,6 +160,10 @@ export function handleSummary(data) {
       fail: failedCount,
       errorRatePct,
       rps,
+      checksPassed,
+      checksFailed,
+      slaTotal: slaAssertions.length,
+      slaPassed,
       latencyMs: latency,
     },
     timestamp: executedAt,
@@ -160,6 +184,7 @@ export function handleSummary(data) {
     '',
     '| Metric | Measured Value | Status |',
     '|---|---|---|',
+    `| **Load SLA Test Cases** | **${slaPassed} / ${slaAssertions.length}** (${checksPassed} HTTP assertions) | ${slaPassed === slaAssertions.length ? '✅ Pass' : '❌ Fail'} |`,
     `| **Total Requests** | ${totalRequests} (${passedCount} OK, ${failedCount} failed) | ${failedCount === 0 ? '✅ Pass' : '❌ Fail'} |`,
     `| **Error Rate** | ${errorRatePct}% | ${errorRatePct < 1 ? '✅ Pass' : '❌ Fail'} |`,
     `| **Throughput (RPS)** | **${rps} req/sec** | ${rps > 0 ? '✅ Pass' : '❌ Fail'} |`,

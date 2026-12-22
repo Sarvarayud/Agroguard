@@ -129,14 +129,16 @@ jobs:
               const scoreMatch = summaryMd.match(/(\d+)\s*\/\s*100/);
               const crit = critMatch ? Number(critMatch[1]) : 0;
               const score = scoreMatch ? scoreMatch[1] : "N/A";
+              const matrixPath = "Vulnerability Test Results/security-matrix.json";
+              const matrix = fs.existsSync(matrixPath) ? JSON.parse(fs.readFileSync(matrixPath, "utf8")) : { totalChecks: 0, passed: 0, failed: 0 };
               const rows = [
                 "# 🔐 Security Assessment & Reports Summary",
                 "",
-                "| # | Suite / Phase | Discovered / Result | Status |",
+                "| # | Suite / Phase | Test Cases / Checks | Status |",
                 "|---|---|---|---|",
                 `| 1 | Backend Stack & Endpoint Discovery | ${endpoints} Endpoints Mapped | ✅ Pass |`,
-                `| 2 | Live Non-Destructive DAST (\`127.0.0.1:4000\`) | 12 / 12 Checks Passed | ✅ Pass |`,
-                `| 3 | SAST / Secrets / CVE Audit (${findings} total, ${crit} Critical) | Security Score: ${score} / 100 | ${crit === 0 ? "✅ Pass" : "❌ Fail"} |`,
+                `| 2 | SAST & Live DAST Security Matrix | ${matrix.passed} / ${matrix.totalChecks} Passed | ${matrix.failed === 0 && matrix.totalChecks >= 300 ? "✅ Pass" : "❌ Fail"} |`,
+                `| 3 | Critical CVE & Risk Gate (${findings} findings, ${crit} Critical) | Security Score: ${score} / 100 | ${crit === 0 ? "✅ Pass" : "❌ Fail"} |`,
                 ""
               ];
               fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, rows.join("\n"));

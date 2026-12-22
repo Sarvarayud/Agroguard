@@ -1,8 +1,8 @@
 {
   "model_type": "RandomForestRegressor",
   "n_samples": 5000,
-  "r2_score": 0.9693,
-  "mae_tons": 18.447,
+  "r2_score": 0.9694,
+  "mae_tons": 18.448,
   "confidence_pct": 96.9,
   "supported_crops": [
     "Banana",

@@ -1,4 +1,4 @@
-# Consolidated Full Test Suite DAG (Selenium + Appium + Security + k6 Load -> Final Summary)
+# Consolidated 5-Suite Test DAG (Selenium + Appium + Security + Load + Pytest -> Final Summary)
 name: AgroGuard AI Full Test Suite
 
 on:
@@ -93,7 +93,7 @@ jobs:
           npm ci --prefix backend
           npm install --prefix scripts/security --no-audit --no-fund
           (cd backend && npm audit --omit=dev --json > ../npm-audit.json) || true
-      - name: Start isolated backend & generate security reports
+      - name: Start isolated backend & generate security reports (320 checks)
         env:
           NODE_ENV: test
           PORT: "4000"
@@ -151,14 +151,44 @@ jobs:
           path: load-tests/reports/
           if-no-files-found: error
 
+  backend-ml-tests:
+    name: 🧪 Backend API & ML Unit Tests (Pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend & Python ML/pytest dependencies
+        run: |
+          npm ci --prefix backend
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pytest
+      - name: Align yield ML model with runner sklearn & run 321 pytest cases
+        run: |
+          python ai/yield_prediction/train.py
+          mkdir -p "Test Results/Pytest"
+          python -m pytest tests/test_backend_api_and_ml.py -q --tb=short --junitxml="Test Results/Pytest/junit-results.xml"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: suite-pytest-results
+          path: Test Results/Pytest/
+          if-no-files-found: error
+
   final-summary:
     name: 📋 Final Test Suite Summary
-    needs: [selenium-web-e2e, appium-mobile-e2e, security-assessment, load-tests]
+    needs: [selenium-web-e2e, appium-mobile-e2e, security-assessment, load-tests, backend-ml-tests]
     if: always()
     runs-on: ubuntu-latest
     environment:
-      name: github-pages
-      url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      name: agroguard-web-app
+      url: http://localhost:5173
 
     steps:
       - uses: actions/checkout@v4
@@ -174,10 +204,11 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
-            const path = require("path");
             const ExcelJS = require("./selenium-tests/node_modules/exceljs");
             (async () => {
-              const appUrl = `https://${process.env.GITHUB_REPOSITORY_OWNER}.github.io/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`;
+              const liveAppUrl = `https://${process.env.GITHUB_REPOSITORY_OWNER}.github.io/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`;
+              const webAppUrl = "http://localhost:5173";
+
               const parseExcel = async (p) => {
                 if (!fs.existsSync(p)) return { total: 0, passed: 0, failed: 0 };
                 const wb = new ExcelJS.Workbook();
@@ -193,31 +224,48 @@ jobs:
                 return { total, passed, failed };
               };
 
+              const parseJunit = (p) => {
+                if (!fs.existsSync(p)) return { total: 0, passed: 0, failed: 0 };
+                const xml = fs.readFileSync(p, "utf8");
+                const m = xml.match(/<testsuite[^>]*tests="(\d+)"[^>]*errors="(\d+)"[^>]*failures="(\d+)"[^>]*skipped="(\d+)"/);
+                if (!m) return { total: 0, passed: 0, failed: 0 };
+                const total = Number(m[1]);
+                const failed = Number(m[2]) + Number(m[3]);
+                const skipped = Number(m[4]);
+                return { total, passed: Math.max(0, total - failed - skipped), failed };
+              };
+
               const sel = await parseExcel("_all_artifacts/suite-selenium-results/Excel/Automation_Test_Report.xlsx");
               const app = await parseExcel("_all_artifacts/suite-appium-results/Excel/Automation_Test_Report.xlsx");
-              const loadJsonPath = "_all_artifacts/suite-load-results/baseline-load-report.json";
-              const load = fs.existsSync(loadJsonPath) ? JSON.parse(fs.readFileSync(loadJsonPath, "utf8")).summary : null;
-              const secMdPath = "_all_artifacts/suite-security-results/executive-summary.md";
-              const secMd = fs.existsSync(secMdPath) ? fs.readFileSync(secMdPath, "utf8") : "";
-              const scoreMatch = secMd.match(/(\d+)\s*\/\s*100/);
-              const critMatch = secMd.match(/Critical:\s*(\d+)/i);
-              const secOk = "${{ needs.security-assessment.result }}" === "success" && (critMatch ? Number(critMatch[1]) === 0 : true);
+              const secPath = "_all_artifacts/suite-security-results/security-matrix.json";
+              const sec = fs.existsSync(secPath) ? JSON.parse(fs.readFileSync(secPath, "utf8")) : { totalChecks: 0, passed: 0, failed: 1 };
+              const loadPath = "_all_artifacts/suite-load-results/baseline-load-report.json";
+              const load = fs.existsSync(loadPath) ? JSON.parse(fs.readFileSync(loadPath, "utf8")).summary : null;
+              const pyt = parseJunit("_all_artifacts/suite-pytest-results/junit-results.xml");
+
+              const selOk = "${{ needs.selenium-web-e2e.result }}" === "success" && sel.failed === 0 && sel.passed >= 300;
+              const appOk = "${{ needs.appium-mobile-e2e.result }}" === "success" && app.failed === 0 && app.passed >= 300;
+              const secOk = "${{ needs.security-assessment.result }}" === "success" && sec.failed === 0 && sec.passed >= 300;
+              const loadCount = load ? Number(load.slaPassed || 0) : 0;
+              const loadOk = "${{ needs.load-tests.result }}" === "success" && loadCount >= 300;
+              const pytOk = "${{ needs.backend-ml-tests.result }}" === "success" && pyt.failed === 0 && pyt.passed >= 300;
 
               const rows = [
                 "# 📋 AgroGuard AI Final Test Suite Summary",
                 "",
-                `AgroGuard AI Web App Link: ${appUrl}`,
+                `AgroGuard AI Web App Link: ${webAppUrl}`,
+                `Live Deployed Web App: ${liveAppUrl}`,
                 "",
-                "| # | Suite | Test Cases / Checks | Status |",
+                "| # | Suite | Test Cases | Status |",
                 "|---|---|---|---|",
-                `| 1 | 🌐 Selenium Web E2E Tests | ${sel.passed} / ${sel.total} | ${"${{ needs.selenium-web-e2e.result }}" === "success" && sel.failed === 0 ? "✅ Pass" : "❌ Fail"} |`,
-                `| 2 | 📱 Appium Mobile E2E Tests | ${app.passed} / ${app.total} | ${"${{ needs.appium-mobile-e2e.result }}" === "success" && app.failed === 0 ? "✅ Pass" : "❌ Fail"} |`,
-                `| 3 | 🔐 Security Assessment & Reports | Score ${scoreMatch ? scoreMatch[1] : "N/A"}/100 (${critMatch ? critMatch[1] : 0} Critical) | ${secOk ? "✅ Pass" : "❌ Fail"} |`,
-                `| 4 | ⚡ Load Tests & Report (100 VUs / 60s) | ${load ? `${load.totalRequests} reqs (${load.rps} RPS, avg ${load.latencyMs.avg}ms)` : "No report"} | ${"${{ needs.load-tests.result }}" === "success" ? "✅ Pass" : "❌ Fail"} |`,
+                `| 1 | 🌐 Selenium Web E2E Tests | ${sel.passed} | ${selOk ? "✅ Pass" : "❌ Fail"} |`,
+                `| 2 | 📱 Appium Mobile E2E Tests | ${app.passed} | ${appOk ? "✅ Pass" : "❌ Fail"} |`,
+                `| 3 | 🔐 Security Assessment & Reports | ${sec.passed} | ${secOk ? "✅ Pass" : "❌ Fail"} |`,
+                `| 4 | ⚡ Load Tests & Report (100 VUs / 60s) | ${loadCount} | ${loadOk ? "✅ Pass" : "❌ Fail"} |`,
+                `| 5 | 🧪 Backend API & ML Unit Tests (Pytest) | ${pyt.passed} | ${pytOk ? "✅ Pass" : "❌ Fail"} |`,
                 ""
               ];
               fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, rows.join("\n"));
-              const anyFailed = ["${{ needs.selenium-web-e2e.result }}", "${{ needs.appium-mobile-e2e.result }}", "${{ needs.security-assessment.result }}", "${{ needs.load-tests.result }}"].some(s => s !== "success");
-              if (anyFailed) process.exit(1);
+              if (!selOk || !appOk || !secOk || !loadOk || !pytOk) process.exit(1);
             })();
           '
