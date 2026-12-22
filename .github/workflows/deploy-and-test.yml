@@ -53,8 +53,6 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
@@ -93,7 +91,7 @@ jobs:
             exit 0
           fi
           for i in $(seq 1 24); do
-            CODE=$(curl -s -o /dev/null -w "%{http_code}" "$TARGET_URL" || echo "000")
+            CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$TARGET_URL" || echo "000")
             echo "Attempt $i: HTTP $CODE"
             if [ "$CODE" = "200" ]; then
               echo "live_ready=true" >> "$GITHUB_OUTPUT"
