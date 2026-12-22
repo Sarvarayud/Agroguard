@@ -206,7 +206,6 @@ jobs:
             const fs = require("fs");
             const ExcelJS = require("./selenium-tests/node_modules/exceljs");
             (async () => {
-              const liveAppUrl = `https://${process.env.GITHUB_REPOSITORY_OWNER}.github.io/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`;
               const webAppUrl = "http://localhost:5173";
 
               const parseExcel = async (p) => {
@@ -253,8 +252,7 @@ jobs:
               const rows = [
                 "# 📋 AgroGuard AI Final Test Suite Summary",
                 "",
-                `AgroGuard AI Web App Link: ${webAppUrl}`,
-                `Live Deployed Web App: ${liveAppUrl}`,
+                `AgroGuard AI Web App Link: [${webAppUrl}](${webAppUrl})`,
                 "",
                 "| # | Suite | Test Cases | Status |",
                 "|---|---|---|---|",
