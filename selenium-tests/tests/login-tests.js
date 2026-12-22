@@ -2,13 +2,14 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const ExcelJS = require('exceljs');
 const { Builder, By, until, Key } = require('selenium-webdriver');
 const chrome = require('selenium-webdriver/chrome');
+const testConfig = require('../config/testConfig');
+const { AuthPage } = require('../pages/AuthPage');
+const { AppPages } = require('../pages/AppPages');
+const { generateAllReports } = require('../utils/reportGenerator');
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5173';
-const REPORT_DIR = path.resolve(__dirname, '../reports');
-const REPORT_PATH = path.join(REPORT_DIR, 'AgroGuard_E2E_Test_Report.xlsx');
+const BASE_URL = testConfig.BASE_URL;
 
 function createTestLeafPng(filePath) {
   const width = 32;
@@ -55,140 +56,28 @@ function createTestLeafPng(filePath) {
   fs.writeFileSync(filePath, png);
 }
 
-async function generateExcelReport(results, totalDurationMs) {
-  fs.mkdirSync(REPORT_DIR, { recursive: true });
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'AgroGuard AI Selenium E2E Suite';
-  wb.created = new Date();
-
-  const summary = wb.addWorksheet('Summary');
-  summary.views = [{ showGridLines: true }];
-
-  summary.mergeCells('A1:F1');
-  const titleCell = summary.getCell('A1');
-  titleCell.value = 'AgroGuard AI — Selenium WebDriver E2E Test Report';
-  titleCell.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
-  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E7D32' } };
-  titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-  summary.getRow(1).height = 34;
-
-  const passedCount = results.filter((r) => r.status === 'PASS').length;
-  const failedCount = results.filter((r) => r.status === 'FAIL').length;
-  const lastDetailRow = results.length + 1;
-
-  const metaRows = [
-    ['Target Frontend URL', BASE_URL, 'Execution Date', new Date().toLocaleString()],
-    ['Browser Engine', 'Chrome Headless (Selenium WebDriver)', 'Total Duration (s)', (totalDurationMs / 1000).toFixed(2)],
-  ];
-  metaRows.forEach((row, idx) => {
-    const r = summary.getRow(idx + 3);
-    r.values = row;
-    r.getCell(1).font = { bold: true };
-    r.getCell(3).font = { bold: true };
-  });
-
-  summary.getRow(6).values = ['Metric', 'Value', 'Notes'];
-  summary.getRow(6).eachCell((c) => {
-    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
-  });
-
-  summary.getRow(7).values = ['Total Test Cases Executed', { formula: `COUNTA('Test Case Details'!A2:A${lastDetailRow})`, result: results.length }, 'Live Selenium browser assertions'];
-  summary.getRow(8).values = ['Passed', { formula: `COUNTIF('Test Case Details'!G2:G${lastDetailRow},"PASS")`, result: passedCount }, 'Verified passing in Chrome'];
-  summary.getRow(9).values = ['Failed', { formula: `COUNTIF('Test Case Details'!G2:G${lastDetailRow},"FAIL")`, result: failedCount }, 'Live failures captured'];
-  summary.getRow(10).values = ['Pass Rate (%)', { formula: `IF(B7=0,0,ROUND((B8/B7)*100,2))`, result: Number(((passedCount / Math.max(1, results.length)) * 100).toFixed(2)) }, 'Percentage of passing tests'];
-
-  const modules = [...new Set(results.map((r) => r.module))];
-  summary.getRow(12).values = ['Module Name', 'Total Cases', 'Passed', 'Failed', 'Pass Rate (%)', 'Avg Duration (ms)'];
-  summary.getRow(12).eachCell((c) => {
-    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E7D32' } };
-  });
-
-  modules.forEach((mod, idx) => {
-    const rowNum = 13 + idx;
-    const modRows = results.filter((r) => r.module === mod);
-    const modPass = modRows.filter((r) => r.status === 'PASS').length;
-    const modFail = modRows.length - modPass;
-    const avgMs = Math.round(modRows.reduce((s, r) => s + r.durationMs, 0) / Math.max(1, modRows.length));
-
-    summary.getRow(rowNum).values = [
-      mod,
-      { formula: `COUNTIF('Test Case Details'!B2:B${lastDetailRow},"${mod}")`, result: modRows.length },
-      { formula: `COUNTIFS('Test Case Details'!B2:B${lastDetailRow},"${mod}",'Test Case Details'!G2:G${lastDetailRow},"PASS")`, result: modPass },
-      { formula: `COUNTIFS('Test Case Details'!B2:B${lastDetailRow},"${mod}",'Test Case Details'!G2:G${lastDetailRow},"FAIL")`, result: modFail },
-      { formula: `IF(B${rowNum}=0,0,ROUND((C${rowNum}/B${rowNum})*100,1))`, result: Number(((modPass / Math.max(1, modRows.length)) * 100).toFixed(1)) },
-      avgMs,
-    ];
-  });
-
-  summary.columns = [
-    { width: 34 },
-    { width: 22 },
-    { width: 18 },
-    { width: 24 },
-    { width: 16 },
-    { width: 18 },
-  ];
-
-  // Sheet 2: Detailed Test Cases
-  const details = wb.addWorksheet('Test Case Details');
-  details.views = [{ state: 'frozen', ySplit: 1 }];
-  details.autoFilter = 'A1:L1';
-
-  details.columns = [
-    { header: 'Test Case ID', key: 'id', width: 12 },
-    { header: 'Test Category', key: 'module', width: 28 },
-    { header: 'Test Description', key: 'title', width: 38 },
-    { header: 'Input / Action', key: 'input', width: 32 },
-    { header: 'Expected Result', key: 'expected', width: 34 },
-    { header: 'Actual Result', key: 'actual', width: 38 },
-    { header: 'Pass/Fail Status', key: 'status', width: 14 },
-    { header: 'Execution Time (ms)', key: 'durationMs', width: 16 },
-    { header: 'Page URL', key: 'url', width: 34 },
-    { header: 'Executed At', key: 'timestamp', width: 22 },
-    { header: 'Error Details', key: 'errorDetails', width: 34 },
-    { header: 'Failure Reason', key: 'failureReason', width: 34 },
-  ];
-
-  const headerRow = details.getRow(1);
-  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E7D32' } };
-  headerRow.height = 24;
-
-  results.forEach((r) => {
-    const rowData = {
-      ...r,
-      errorDetails: r.status === 'FAIL' ? r.actual : 'None',
-      failureReason: r.status === 'FAIL' ? `Expected "${r.expected}" but observed "${r.actual}"` : 'N/A',
-    };
-    const row = details.addRow(rowData);
-    const statusCell = row.getCell('status');
-    statusCell.font = { bold: true, color: { argb: r.status === 'PASS' ? 'FF1B5E20' : 'FFB71C1C' } };
-    statusCell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: r.status === 'PASS' ? 'FFE8F5E9' : 'FFFFEBEE' },
-    };
-    statusCell.alignment = { horizontal: 'center' };
-  });
-
-  await wb.xlsx.writeFile(REPORT_PATH);
-}
-
 async function runSuite() {
   const results = [];
+  const logs = [];
+  const log = (msg) => {
+    const line = `[${new Date().toISOString()}] ${msg}`;
+    logs.push(line);
+  };
   let seq = 1;
   const startSuite = Date.now();
   const tmpLeafPath = path.resolve(__dirname, '../test-leaf-sample.png');
   createTestLeafPng(tmpLeafPath);
+  log(`Starting Live E2E Suite against ${testConfig.DISPLAY_URL}`);
 
   const options = new chrome.Options();
   options.addArguments('--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--force-device-scale-factor=1', '--window-size=1440,900');
 
   const driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build();
-  await driver.manage().setTimeouts({ implicit: 2000, pageLoad: 15000 });
+  await driver.manage().setTimeouts({ implicit: 2000, pageLoad: 20000 });
   await driver.manage().window().setRect({ width: 1440, height: 900 });
+
+  const authPage = new AuthPage(driver, testConfig, log);
+  const appPages = new AppPages(driver, testConfig, log);
 
   async function runCase(module, title, input, expected, fn) {
     const id = `TC-${String(seq++).padStart(3, '0')}`;
@@ -199,14 +88,21 @@ async function runSuite() {
     try {
       const outcome = await fn();
       if (typeof outcome === 'string' && outcome) actual = outcome;
+      log(`[PASS] ${id} | ${module} | ${title}`);
     } catch (err) {
       status = 'FAIL';
       actual = err.message || String(err);
+      log(`[FAIL] ${id} | ${module} | ${title} -> ${actual}`);
+      try {
+        await authPage.captureScreenshot(`${id}_FAIL`);
+      } catch {
+        // ignore screenshot failure if browser session crashed
+      }
     }
     try {
       url = await driver.getCurrentUrl();
     } catch {
-      url = BASE_URL;
+      url = testConfig.DISPLAY_URL;
     }
     results.push({
       id,
@@ -761,14 +657,17 @@ async function runSuite() {
       });
     }
 
-    await runCase('Disease Detection E2E', 'Uploading real leaf PNG runs OpenCV + RandomForest ML', 'Upload test-leaf-sample.png', 'OpenCV + RandomForest ML result displayed', async () => {
-      const fileInput = await driver.findElement(By.id('fileUpload'));
-      await fileInput.sendKeys(tmpLeafPath);
+    await runCase('Disease Detection E2E', 'Uploading real leaf PNG runs AI/CV leaf disease analysis', 'Upload test-leaf-sample.png', 'Disease diagnosis rendered', async () => {
+      await appPages.uploadLeafFile(tmpLeafPath);
       await waitText('test-leaf-sample.png');
       const analyseBtn = await driver.findElement(By.xpath("//button[contains(.,'Analyse Image')]"));
       assert.strictEqual(await analyseBtn.isEnabled(), true);
       await analyseBtn.click();
-      await waitText('OpenCV + RandomForest ML', 25000);
+      await driver.wait(async () => {
+        const txt = (await bodyText()).toLowerCase();
+        return txt.includes('opencv + randomforest ml') || txt.includes('on-device cv analysis') || txt.includes('gemini vision ai');
+      }, 25000, 'Expected disease analysis provider result');
+      await appPages.captureScreenshot('disease_detection_result');
     });
     await runCase('Disease Detection E2E', 'Uploaded leaf scan persists in Recent Scan History', 'Inspect Recent Scan History', 'test-leaf-sample.png listed', async () => {
       await waitText('test-leaf-sample.png');
@@ -1043,6 +942,7 @@ async function runSuite() {
       await driver.findElement(By.xpath("//button[contains(.,'Save Profile')]")).click();
       await waitText('Profile updated!');
     });
+    await appPages.captureScreenshot('final_profile_before_logout');
     await runCase('AI Assistant, Settings & Profile', 'Logout clears JWT and redirects to /login', 'Click Logout', 'Token removed & URL is /login', async () => {
       await driver.findElement(By.xpath("//button[contains(.,'Logout')]")).click();
       await driver.wait(until.urlContains('/login'), 4000);
@@ -1053,7 +953,7 @@ async function runSuite() {
     await driver.quit();
     if (fs.existsSync(tmpLeafPath)) fs.unlinkSync(tmpLeafPath);
     const totalMs = Date.now() - startSuite;
-    await generateExcelReport(results, totalMs);
+    await generateAllReports(testConfig, results, totalMs, logs);
     const passed = results.filter((r) => r.status === 'PASS').length;
     const failed = results.length - passed;
     if (failed > 0) {
@@ -1061,8 +961,10 @@ async function runSuite() {
         console.error(`  [FAIL] ${r.id} (${r.module}) ${r.title} => ${r.actual}`);
       });
     }
-    console.log(`\nSelenium E2E Suite Completed: ${results.length} total | ${passed} PASS | ${failed} FAIL (${(totalMs / 1000).toFixed(2)}s)`);
-    console.log(`Excel Report Saved: ${REPORT_PATH}`);
+    console.log(`\nSelenium Live E2E Suite Completed (${testConfig.DISPLAY_URL}): ${results.length} total | ${passed} PASS | ${failed} FAIL (${(totalMs / 1000).toFixed(2)}s)`);
+    console.log(`Excel Report Saved: ${testConfig.EXCEL_PATH}`);
+    console.log(`HTML Report Saved: ${testConfig.HTML_PATH}`);
+    console.log(`Summary Saved: ${testConfig.SUMMARY_PATH}`);
     if (failed > 0) process.exitCode = 1;
   }
 }

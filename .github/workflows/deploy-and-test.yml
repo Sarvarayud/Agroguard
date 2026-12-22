@@ -1,0 +1,151 @@
+# Automated GitHub Pages build, deployment, and live Selenium E2E verification workflow
+name: Deploy to GitHub Pages & Live Selenium E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix web/frontend
+
+      - name: Build application for GitHub Pages
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_STATIC_FALLBACK: "1"
+        run: |
+          npm run build --prefix web/frontend
+          cp web/frontend/dist/index.html web/frontend/dist/404.html
+          touch web/frontend/dist/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/frontend/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  live-e2e-tests:
+    name: Live Selenium E2E Tests (GitHub Pages)
+    needs: [build-and-deploy]
+    if: always() && (github.event_name == 'pull_request' || needs.build-and-deploy.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wait for GitHub Pages deployment & verify HTTP 200
+        id: verify_pages
+        run: |
+          TARGET_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          echo "TARGET_URL=$TARGET_URL" >> "$GITHUB_ENV"
+          echo "Verifying live deployment at $TARGET_URL"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$TARGET_URL" || echo "000")
+            if [ "$CODE" != "200" ]; then
+              echo "Deployment environment does not exist yet (HTTP $CODE); skipping PR E2E run."
+              echo "live_ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "live_ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for i in $(seq 1 24); do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" "$TARGET_URL" || echo "000")
+            echo "Attempt $i: HTTP $CODE"
+            if [ "$CODE" = "200" ]; then
+              echo "live_ready=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "GitHub Pages URL did not return HTTP 200 in time."
+          exit 1
+
+      - name: Set up Chrome browser
+        if: steps.verify_pages.outputs.live_ready == 'true'
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Set up Node.js 22
+        if: steps.verify_pages.outputs.live_ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Selenium dependencies
+        if: steps.verify_pages.outputs.live_ready == 'true'
+        run: npm ci --prefix selenium-tests
+
+      - name: Run headless Selenium E2E tests against live GitHub Pages URL
+        if: steps.verify_pages.outputs.live_ready == 'true'
+        env:
+          BASE_URL: ${{ env.TARGET_URL }}
+        run: |
+          google-chrome --version || true
+          npm test --prefix selenium-tests
+
+      - name: Upload live E2E test artifacts
+        if: always() && steps.verify_pages.outputs.live_ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-e2e-test-results
+          path: Test Results/
+          if-no-files-found: warn
+
+      - name: Publish Live GitHub Pages E2E Summary
+        if: always()
+        run: |
+          if [ "${{ steps.verify_pages.outputs.live_ready }}" != "true" ]; then
+            echo "# Live GitHub Pages E2E Test Summary" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "Deployment URL:" >> "$GITHUB_STEP_SUMMARY"
+            echo "${TARGET_URL}" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped: Live GitHub Pages environment is not deployed yet for this PR." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f "Test Results/Summary/summary.md" ]; then
+            cat "Test Results/Summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi

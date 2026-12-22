@@ -55,6 +55,21 @@ export function enableStandaloneMode() {
   localStorage.setItem(STANDALONE_FLAG, '1');
 }
 
+export function isStaticHostedWithoutApi() {
+  if (typeof window === 'undefined') return false;
+  let saved = '';
+  try {
+    saved = (localStorage.getItem(STORAGE_KEY) || '').trim();
+  } catch {
+    // ignore storage errors
+  }
+  if (saved || ENV_API_URL) return false;
+  return (
+    window.location.hostname.endsWith('.github.io') ||
+    import.meta.env.VITE_STATIC_FALLBACK === '1'
+  );
+}
+
 export function isStandaloneMode() {
   if (isLiveSyncedWebOrigin()) {
     try {
@@ -65,6 +80,7 @@ export function isStandaloneMode() {
     }
     return false;
   }
+  if (isStaticHostedWithoutApi()) return true;
   if (!Capacitor.isNativePlatform()) return false;
   try {
     return (
@@ -92,7 +108,7 @@ export const api = axios.create({
   timeout: 25000,
   adapter: async (config) => {
     const isNative = Capacitor.isNativePlatform();
-    const allowStandaloneFallback = isNative && !isLiveSyncedWebOrigin() && !config._skipStandalone;
+    const allowStandaloneFallback = (isNative || isStaticHostedWithoutApi()) && !isLiveSyncedWebOrigin() && !config._skipStandalone;
 
     if (allowStandaloneFallback && isStandaloneMode()) {
       return handleStandaloneRequest(config);
@@ -149,8 +165,9 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('agroguard_token');
       localStorage.removeItem('agroguard_user');
-      if (!['/login', '/register', '/onboarding', '/welcome'].includes(window.location.pathname)) {
-        window.location.href = '/login';
+      const loginPath = `${import.meta.env.BASE_URL}login`;
+      if (!['/login', '/register', '/onboarding', '/welcome'].some((p) => window.location.pathname.endsWith(p))) {
+        window.location.href = loginPath;
       }
     }
     return Promise.reject(error);

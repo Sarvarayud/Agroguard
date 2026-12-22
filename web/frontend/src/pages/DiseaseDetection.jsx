@@ -356,7 +356,7 @@ export default function DiseaseDetection() {
             <div className="bg-white agro-card p-6 sm:p-8 border border-gray-100 space-y-5">
               <div className="text-center pb-5 border-b border-gray-100">
                 <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                  {result.crop} • {source === 'gemini' ? 'Gemini Vision AI' : source === 'cv_ml_model' ? 'OpenCV + RandomForest ML' : 'Sample Analysis'}
+                  {result.crop} • {source === 'gemini' ? 'Gemini Vision AI' : source === 'cv_ml_model' ? 'OpenCV + RandomForest ML' : source === 'on_device_cv' ? 'On-Device CV Analysis' : 'Sample Analysis'}
                 </p>
                 <h2 className="text-2xl font-extrabold text-gray-900 mt-1">{result.disease}</h2>
                 {result.scientificName && <p className="text-xs italic text-gray-400 mt-0.5">{result.scientificName}</p>}

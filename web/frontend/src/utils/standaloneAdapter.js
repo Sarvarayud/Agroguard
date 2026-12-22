@@ -434,8 +434,19 @@ export async function handleStandaloneRequest(config) {
   if (path === '/api/auth/verify-otp' && method === 'POST') {
     const identifier = String(body.identifier || '').trim();
     const code = String(body.code || '').trim();
-    if (!db.pendingOtp || db.pendingOtp.identifier !== identifier || db.pendingOtp.code !== code) {
-      throw makeError(config, 400, 'Invalid or expired 6-digit OTP.');
+    if (!db.pendingOtp || db.pendingOtp.identifier !== identifier || Date.now() > (db.pendingOtp.expiresAt || 0)) {
+      throw makeError(config, 400, 'Verification code expired or not requested. Click Resend OTP.');
+    }
+    if ((db.pendingOtp.attempts || 0) >= 5) {
+      throw makeError(config, 429, 'Too many incorrect verification attempts. Request a new code.');
+    }
+    if (db.pendingOtp.code !== code) {
+      db.pendingOtp.attempts = (db.pendingOtp.attempts || 0) + 1;
+      saveDb(db);
+      if (db.pendingOtp.attempts >= 5) {
+        throw makeError(config, 429, 'Too many incorrect verification attempts. Request a new code.');
+      }
+      throw makeError(config, 400, 'Incorrect verification code.');
     }
     if (body.fullName) db.user.full_name = String(body.fullName).trim();
     if (identifier.includes('@')) db.user.email = identifier;

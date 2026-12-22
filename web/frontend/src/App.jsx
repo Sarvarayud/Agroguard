@@ -24,7 +24,7 @@ import NativeAndroidBridge from './utils/nativeBridge';
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <NativeAndroidBridge />
       <Routes>
         <Route path="/" element={<Splash />} />
