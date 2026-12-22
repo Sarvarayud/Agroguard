@@ -128,7 +128,7 @@ function createInitialDb() {
       { id: 'tx-3', type: 'income', category: 'Mandi Auction', crop: 'Wheat', amount: 31800, notes: '13 Quintals @ ₹2,446/q', tx_date: today, created_at: new Date().toISOString() },
       { id: 'tx-4', type: 'expense', category: 'Seeds & Labor', crop: 'Rice', amount: 9400, notes: 'Transplanting crew', tx_date: today, created_at: new Date().toISOString() },
     ],
-    favorites: ['Tomato', 'Wheat'],
+    favorites: [],
     seedListings: buildAllRegionalSeeds(),
     schemeApplications: {},
     diseaseReports: [],
@@ -768,7 +768,7 @@ export async function handleStandaloneRequest(config) {
   if (path === '/api/market/prices' && method === 'GET') {
     const favSet = new Set(db.favorites);
     return makeResponse(config, 200, {
-      prices: MARKET_CATALOG.map((p) => ({ ...p, favorite: favSet.has(p.crop) })),
+      prices: MARKET_CATALOG.map((p) => ({ ...p, isFavorite: favSet.has(p.crop) })),
       favorites: db.favorites,
       region: db.user.region || null,
       liveSource: false,
