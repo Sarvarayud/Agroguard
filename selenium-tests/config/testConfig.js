@@ -4,7 +4,7 @@ function resolveBaseUrl() {
   const raw = (
     process.env.BASE_URL ||
     process.env.PAGES_URL ||
-    'https://Sarvarayud.github.io/SPIC-7-Agroguard'
+    'https://Sarvarayud.github.io/Agroguard'
   ).trim();
 
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(raw) && process.env.ALLOW_LOCALHOST !== 'true') {
