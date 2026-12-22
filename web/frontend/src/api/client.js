@@ -15,6 +15,7 @@ const networkAdapter = axios.getAdapter(axios.defaults.adapter);
  */
 export function isLiveSyncedWebOrigin() {
   if (typeof window === 'undefined') return false;
+  if (import.meta.env.VITE_STATIC_FALLBACK === '1') return false;
   return (
     window.location.protocol === 'http:' &&
     (window.location.port === '5173' ||

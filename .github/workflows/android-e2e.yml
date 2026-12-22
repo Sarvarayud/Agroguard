@@ -1,0 +1,203 @@
+# Android APK build, Appium Emulator E2E execution, and GitHub Pages report hosting
+name: Android Appium E2E & Report Hosting
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  android-appium-e2e:
+    name: Build APK & Run Appium Emulator E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up JDK 21 for Android Gradle 9
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK environment
+        uses: android-actions/setup-android@v3
+
+      - name: Build web bundle, sync Capacitor & assemble Debug APK
+        env:
+          VITE_BASE_PATH: /
+        run: |
+          npm ci --prefix web/frontend
+          npm run build --prefix web/frontend
+          (cd web/frontend && npx cap sync android)
+          (cd web/frontend/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon)
+
+      - name: Install Appium 2 & UiAutomator2 driver
+        run: |
+          npm ci --prefix appium-tests
+          (cd appium-tests && npx appium driver install uiautomator2 || true)
+
+      - name: Configure KVM access for Android Emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo "KVM device detected"
+            sudo chmod 666 /dev/kvm || true
+          else
+            echo "::warning::/dev/kvm not found; emulator will attempt software rendering"
+          fi
+
+      - name: Start Android Emulator, install APK & execute Appium E2E tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb wait-for-device
+            adb shell input keyevent 82 || true
+            adb install -r web/frontend/android/app/build/outputs/apk/debug/app-debug.apk
+            nohup npx --prefix appium-tests appium --port 4723 --allow-insecure=chromedriver_autodownload > /tmp/appium.log 2>&1 &
+            APPIUM_PID=$!
+            timeout 45 bash -c 'until curl -fsS http://127.0.0.1:4723/status >/dev/null 2>&1; do sleep 1; done'
+            TEST_EXIT=0
+            APPIUM_PLATFORM=Android \
+            APPIUM_APP_PATH=web/frontend/android/app/build/outputs/apk/debug/app-debug.apk \
+            BASE_URL=https://localhost \
+            BUILD_NUMBER="${{ github.run_number }}" \
+            REPORT_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/reports/latest/execution-report.html" \
+            npm test --prefix appium-tests || TEST_EXIT=$?
+            kill "$APPIUM_PID" 2>/dev/null || true
+            if [ -f /tmp/appium.log ]; then
+              mkdir -p "Test Results/Logs"
+              cp /tmp/appium.log "Test Results/Logs/appium-server.log"
+            fi
+            exit "$TEST_EXIT"
+
+      - name: Upload Test Results artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-appium-test-results
+          path: Test Results/
+          if-no-files-found: warn
+
+      - name: Upload Debug APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agroguard-debug-apk
+          path: web/frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
+
+      - name: Publish Android Appium Test Summary
+        if: always()
+        run: |
+          if [ -f "Test Results/Summary/summary.md" ]; then
+            cat "Test Results/Summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "# Android Appium Test Summary" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "Build Number: ${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "Execution ended before summary generation." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish-reports-to-pages:
+    name: Publish Appium HTML Reports to GitHub Pages
+    needs: [android-appium-e2e]
+    if: always() && github.event_name != 'pull_request' && (needs.android-appium-e2e.result == 'success' || needs.android-appium-e2e.result == 'failure')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/reports/latest/execution-report.html
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download Appium Test Results artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: android-appium-test-results
+          path: _test_results
+
+      - name: Assemble latest and historical GitHub Pages report tree
+        run: |
+          BUILD_DIR="build-$(printf '%03d' "${{ github.run_number }}")"
+          if git ls-remote --exit-code --heads origin reports-archive >/dev/null 2>&1; then
+            git clone --branch reports-archive --single-branch --depth=1 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" _repo_archive
+          else
+            git init _repo_archive
+            (cd _repo_archive && git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" && git checkout --orphan reports-archive)
+          fi
+
+          rm -rf _repo_archive/reports/latest
+          mkdir -p "_repo_archive/reports/latest/screenshots" "_repo_archive/reports/latest/logs"
+          mkdir -p "_repo_archive/reports/history/${BUILD_DIR}/screenshots" "_repo_archive/reports/history/${BUILD_DIR}/logs"
+
+          for DEST in "_repo_archive/reports/latest" "_repo_archive/reports/history/${BUILD_DIR}"; do
+            [ -f "_test_results/HTML/execution-report.html" ] && cp "_test_results/HTML/execution-report.html" "${DEST}/execution-report.html"
+            [ -f "_test_results/Summary/summary.md" ] && cp "_test_results/Summary/summary.md" "${DEST}/summary.md"
+            [ -d "_test_results/Screenshots" ] && cp -r _test_results/Screenshots/* "${DEST}/screenshots/" 2>/dev/null || true
+            [ -d "_test_results/Logs" ] && cp -r _test_results/Logs/* "${DEST}/logs/" 2>/dev/null || true
+          done
+
+          (
+            cd _repo_archive
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add reports
+            git commit -m "Publish Appium test report ${BUILD_DIR}" || true
+            git push origin HEAD:reports-archive --force
+          )
+
+      - name: Build web site and merge reports for GitHub Pages
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_STATIC_FALLBACK: "1"
+        run: |
+          npm ci --prefix web/frontend
+          npm run build --prefix web/frontend
+          cp web/frontend/dist/index.html web/frontend/dist/404.html
+          touch web/frontend/dist/.nojekyll
+          cp -r _repo_archive/reports web/frontend/dist/reports
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/frontend/dist
+
+      - name: Deploy Reports + App to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Print Live Report URL
+        run: |
+          echo "Live Report URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/reports/latest/execution-report.html" >> "$GITHUB_STEP_SUMMARY"

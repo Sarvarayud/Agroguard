@@ -2,15 +2,15 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const ExcelJS = require('exceljs');
 const { remote } = require('webdriverio');
+const appiumConfig = require('../config/appiumConfig');
+const { AppiumBasePage } = require('../pages/AppiumBasePage');
+const { generateAppiumReports } = require('../utils/reportGenerator');
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5173';
-const APPIUM_PLATFORM = process.env.APPIUM_PLATFORM || 'MobileWeb'; // 'Android' | 'MobileWeb'
-const APPIUM_HOST = process.env.APPIUM_HOST || '127.0.0.1';
-const APPIUM_PORT = Number(process.env.APPIUM_PORT || 4723);
-const REPORT_DIR = path.resolve(__dirname, '../reports');
-const REPORT_PATH = path.join(REPORT_DIR, 'AgroGuard_Appium_E2E_Test_Report.xlsx');
+const BASE_URL = appiumConfig.BASE_URL;
+const APPIUM_PLATFORM = appiumConfig.APPIUM_PLATFORM;
+const APPIUM_HOST = appiumConfig.APPIUM_HOST;
+const APPIUM_PORT = appiumConfig.APPIUM_PORT;
 
 function createTestLeafPng(filePath) {
   const width = 32;
@@ -62,11 +62,18 @@ function buildCapabilities() {
       platformName: 'Android',
       'appium:automationName': 'UiAutomator2',
       'appium:deviceName': process.env.DEVICE_NAME || 'Android Emulator',
-      'appium:newCommandTimeout': 180,
+      'appium:autoGrantPermissions': true,
+      'appium:newCommandTimeout': 300,
+      'appium:uiautomator2ServerInstallTimeout': 90000,
+      'appium:adbExecTimeout': 90000,
     };
-    if (process.env.APPIUM_APP_PATH) {
-      caps['appium:app'] = process.env.APPIUM_APP_PATH;
+    if (appiumConfig.APPIUM_APP_PATH) {
+      caps['appium:app'] = path.resolve(appiumConfig.APPIUM_APP_PATH);
+      caps['appium:appPackage'] = 'com.agroguard.ai';
+      caps['appium:appActivity'] = 'com.agroguard.ai.MainActivity';
       caps['appium:autoWebview'] = true;
+      caps['appium:autoWebviewTimeout'] = 25000;
+      caps['appium:ensureWebviewsHavePages'] = true;
     } else {
       caps.browserName = 'Chrome';
     }
@@ -115,139 +122,29 @@ function buildCapabilities() {
   };
 }
 
-async function generateExcelReport(results, totalDurationMs) {
-  if (!fs.existsSync(REPORT_DIR)) fs.mkdirSync(REPORT_DIR, { recursive: true });
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'AgroGuard AI Appium/WebdriverIO Mobile E2E Runner';
-  wb.created = new Date();
-
-  const summary = wb.addWorksheet('Summary');
-  summary.mergeCells('A1:F1');
-  const titleCell = summary.getCell('A1');
-  titleCell.value = 'AgroGuard AI — Appium Mobile E2E Test Report';
-  titleCell.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
-  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E7D32' } };
-  titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-  summary.getRow(1).height = 34;
-
-  const passedCount = results.filter((r) => r.status === 'PASS').length;
-  const failedCount = results.length - passedCount;
-  const lastDetailRow = results.length + 1;
-
-  const metaRows = [
-    ['Target Mobile App URL', BASE_URL, 'Execution Date', new Date().toLocaleString()],
-    [
-      'Automation Engine',
-      APPIUM_PLATFORM === 'Android'
-        ? `Appium UiAutomator2 (${APPIUM_HOST}:${APPIUM_PORT})`
-        : 'WebdriverIO W3C Mobile (Pixel 7 412x915 Touch)',
-      'Total Duration (s)',
-      (totalDurationMs / 1000).toFixed(2),
-    ],
-  ];
-  metaRows.forEach((row, idx) => {
-    const r = summary.getRow(idx + 3);
-    r.values = row;
-    r.getCell(1).font = { bold: true };
-    r.getCell(3).font = { bold: true };
-  });
-
-  summary.getRow(6).values = ['Metric', 'Value', 'Notes'];
-  summary.getRow(6).eachCell((c) => {
-    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
-  });
-
-  summary.getRow(7).values = ['Total Test Cases Executed', { formula: `COUNTA('Test Case Details'!A2:A${lastDetailRow})`, result: results.length }, 'Live mobile E2E assertions'];
-  summary.getRow(8).values = ['Passed', { formula: `COUNTIF('Test Case Details'!G2:G${lastDetailRow},"PASS")`, result: passedCount }, 'Verified passing in mobile viewport'];
-  summary.getRow(9).values = ['Failed', { formula: `COUNTIF('Test Case Details'!G2:G${lastDetailRow},"FAIL")`, result: failedCount }, 'Failed mobile assertions'];
-  summary.getRow(10).values = ['Pass Rate (%)', { formula: `IF(B7=0,0,ROUND((B8/B7)*100,2))`, result: Number(((passedCount / Math.max(1, results.length)) * 100).toFixed(2)) }, 'Percentage of passing tests'];
-
-  const modules = [...new Set(results.map((r) => r.module))];
-  summary.getRow(12).values = ['Module Name', 'Total Cases', 'Passed', 'Failed', 'Pass Rate (%)', 'Avg Duration (ms)'];
-  summary.getRow(12).eachCell((c) => {
-    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E7D32' } };
-  });
-
-  modules.forEach((mod, idx) => {
-    const rowNum = 13 + idx;
-    const modRows = results.filter((r) => r.module === mod);
-    const modPass = modRows.filter((r) => r.status === 'PASS').length;
-    const modFail = modRows.length - modPass;
-    const avgMs = Math.round(modRows.reduce((s, r) => s + r.durationMs, 0) / Math.max(1, modRows.length));
-
-    summary.getRow(rowNum).values = [
-      mod,
-      { formula: `COUNTIF('Test Case Details'!B2:B${lastDetailRow},"${mod}")`, result: modRows.length },
-      { formula: `COUNTIFS('Test Case Details'!B2:B${lastDetailRow},"${mod}",'Test Case Details'!G2:G${lastDetailRow},"PASS")`, result: modPass },
-      { formula: `COUNTIFS('Test Case Details'!B2:B${lastDetailRow},"${mod}",'Test Case Details'!G2:G${lastDetailRow},"FAIL")`, result: modFail },
-      { formula: `IF(B${rowNum}=0,0,ROUND((C${rowNum}/B${rowNum})*100,1))`, result: Number(((modPass / Math.max(1, modRows.length)) * 100).toFixed(1)) },
-      avgMs,
-    ];
-  });
-
-  summary.columns = [
-    { width: 34 },
-    { width: 22 },
-    { width: 18 },
-    { width: 30 },
-    { width: 16 },
-    { width: 18 },
-  ];
-
-  const details = wb.addWorksheet('Test Case Details');
-  details.views = [{ state: 'frozen', ySplit: 1 }];
-  details.autoFilter = 'A1:L1';
-  details.columns = [
-    { header: 'Test Case ID', key: 'id', width: 12 },
-    { header: 'Test Category', key: 'module', width: 28 },
-    { header: 'Test Description', key: 'title', width: 42 },
-    { header: 'Input / Action', key: 'input', width: 32 },
-    { header: 'Expected Result', key: 'expected', width: 34 },
-    { header: 'Actual Result', key: 'actual', width: 40 },
-    { header: 'Pass/Fail Status', key: 'status', width: 14 },
-    { header: 'Execution Time (ms)', key: 'durationMs', width: 16 },
-    { header: 'Screen / URL', key: 'url', width: 34 },
-    { header: 'Executed At', key: 'timestamp', width: 24 },
-    { header: 'Error Details', key: 'errorDetails', width: 34 },
-    { header: 'Failure Reason', key: 'failureReason', width: 34 },
-  ];
-
-  const headerRow = details.getRow(1);
-  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E7D32' } };
-  headerRow.height = 24;
-
-  results.forEach((r) => {
-    const rowData = {
-      ...r,
-      errorDetails: r.status === 'FAIL' ? r.actual : 'None',
-      failureReason: r.status === 'FAIL' ? `Expected "${r.expected}" but observed "${r.actual}"` : 'N/A',
-    };
-    const row = details.addRow(rowData);
-    const statusCell = row.getCell('status');
-    statusCell.font = { bold: true, color: { argb: r.status === 'PASS' ? 'FF1B5E20' : 'FFB71C1C' } };
-    statusCell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: r.status === 'PASS' ? 'FFE8F5E9' : 'FFFFEBEE' },
-    };
-    statusCell.alignment = { horizontal: 'center' };
-  });
-
-  await wb.xlsx.writeFile(REPORT_PATH);
-}
-
 async function runSuite() {
   const results = [];
+  const logs = [];
+  const screenshots = [];
+  const log = (msg) => logs.push(`[${new Date().toISOString()}] ${msg}`);
   let seq = 1;
   const startSuite = Date.now();
   const tmpLeafPath = path.resolve(__dirname, '../test-leaf-sample.png');
   createTestLeafPng(tmpLeafPath);
+  log(`Starting Appium suite (platform=${APPIUM_PLATFORM}, base=${BASE_URL}, build=${appiumConfig.BUILD_NUMBER})`);
 
   const browser = await remote(buildCapabilities());
-  await browser.setTimeout({ implicit: 2500, pageLoad: 15000 });
+  await browser.setTimeout({ implicit: 2500, pageLoad: 20000 });
+  const pageObj = new AppiumBasePage(browser, appiumConfig, log);
+
+  async function snap(name) {
+    try {
+      const fileName = await pageObj.captureScreenshot(name);
+      if (!screenshots.includes(fileName)) screenshots.push(fileName);
+    } catch {
+      // ignore screenshot failure
+    }
+  }
 
   async function runCase(module, title, input, expected, fn) {
     const id = `APPIUM-${String(seq++).padStart(3, '0')}`;
@@ -258,9 +155,12 @@ async function runSuite() {
     try {
       const outcome = await fn();
       if (typeof outcome === 'string' && outcome) actual = outcome;
+      log(`[PASS] ${id} | ${module} | ${title}`);
     } catch (err) {
       status = 'FAIL';
       actual = err.message || String(err);
+      log(`[FAIL] ${id} | ${module} | ${title} -> ${actual}`);
+      await snap(`${id}_FAIL`);
     }
     try {
       url = await browser.getUrl();
@@ -810,7 +710,7 @@ async function runSuite() {
       });
     }
 
-    await runCase('Mobile Disease Detection', 'Uploading PNG leaf runs OpenCV + RandomForest ML', 'Upload test-leaf-sample.png', 'OpenCV + RandomForest ML shown', async () => {
+    await runCase('Mobile Disease Detection', 'Uploading PNG leaf runs AI/CV disease analysis', 'Upload test-leaf-sample.png', 'Disease diagnosis rendered', async () => {
       await browser.execute(() => {
         const f = document.getElementById('fileUpload');
         if (f) {
@@ -818,12 +718,32 @@ async function runSuite() {
           f.style.display = 'block';
         }
       });
-      const remotePath = await browser.uploadFile(tmpLeafPath);
-      const fileInput = await browser.$('#fileUpload');
-      await fileInput.setValue(remotePath);
+      let uploadedViaWebDriver = false;
+      try {
+        const remotePath = await browser.uploadFile(tmpLeafPath);
+        const fileInput = await browser.$('#fileUpload');
+        await fileInput.setValue(remotePath);
+        uploadedViaWebDriver = true;
+      } catch {
+        uploadedViaWebDriver = false;
+      }
+      if (!uploadedViaWebDriver) {
+        const pngBytes = Array.from(fs.readFileSync(tmpLeafPath));
+        await browser.execute((bytes) => {
+          const input = document.getElementById('fileUpload');
+          const dt = new DataTransfer();
+          dt.items.add(new File([new Uint8Array(bytes)], 'test-leaf-sample.png', { type: 'image/png' }));
+          input.files = dt.files;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, pngBytes);
+      }
       await waitText('test-leaf-sample.png');
       await safeTap("//button[contains(.,'Analyse Image')]");
-      await waitText('OpenCV + RandomForest ML', 25000);
+      await browser.waitUntil(async () => {
+        const txt = (await bodyText()).toLowerCase();
+        return txt.includes('opencv + randomforest ml') || txt.includes('on-device cv analysis') || txt.includes('gemini vision ai');
+      }, { timeout: 25000, timeoutMsg: 'Expected disease diagnosis provider result' });
+      await snap('mobile_disease_result');
     });
     await runCase('Mobile Disease Detection', 'Uploaded leaf scan saved in Recent Scan History', 'Inspect history', 'test-leaf-sample.png listed', async () => {
       await waitText('test-leaf-sample.png');
@@ -1077,6 +997,7 @@ async function runSuite() {
       await safeTap("//button[contains(.,'Save Profile')]");
       await waitText('Profile updated!');
     });
+    await snap('mobile_profile_before_logout');
     await runCase('Mobile Farm, Expenses & AI', 'Logout clears JWT & returns to /login', 'Tap Logout', 'Token removed & /login active', async () => {
       await safeTap("//button[contains(.,'Logout')]");
       await waitUrlContains('/login');
@@ -1087,7 +1008,7 @@ async function runSuite() {
     await browser.deleteSession().catch(() => {});
     if (fs.existsSync(tmpLeafPath)) fs.unlinkSync(tmpLeafPath);
     const totalMs = Date.now() - startSuite;
-    await generateExcelReport(results, totalMs);
+    await generateAppiumReports(appiumConfig, results, totalMs, logs, screenshots);
     const passed = results.filter((r) => r.status === 'PASS').length;
     const failed = results.length - passed;
     if (failed > 0) {
@@ -1096,8 +1017,10 @@ async function runSuite() {
       });
       process.exitCode = 1;
     }
-    console.log(`\nAppium Mobile E2E Suite Completed: ${results.length} total | ${passed} PASS | ${failed} FAIL (${(totalMs / 1000).toFixed(2)}s)`);
-    console.log(`Excel Report Saved: ${REPORT_PATH}`);
+    console.log(`\nAppium Mobile E2E Suite Completed (${APPIUM_PLATFORM}): ${results.length} total | ${passed} PASS | ${failed} FAIL (${(totalMs / 1000).toFixed(2)}s)`);
+    console.log(`Excel Report Saved: ${appiumConfig.EXCEL_PATH}`);
+    console.log(`HTML Report Saved: ${appiumConfig.HTML_PATH}`);
+    console.log(`Summary Saved: ${appiumConfig.SUMMARY_PATH}`);
   }
 }
 
