@@ -20,7 +20,7 @@ function detectBackendStack(repoRoot) {
     if (depth > 4) return [];
     let out = [];
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (['node_modules', '.git', 'dist', 'build', 'venv', '.venv', '__pycache__', 'Vulnerability Test Results', 'agroguard-ai'].includes(entry.name)) {
+      if (['node_modules', '.git', 'dist', 'build', 'venv', '.venv', '__pycache__', 'Vulnerability Test Results', 'agroguard-ai', 'android', 'ios', 'selenium-tests', 'appium-tests', 'load-tests', 'scripts'].includes(entry.name)) {
         continue;
       }
       const full = path.join(dir, entry.name);
@@ -37,7 +37,7 @@ function detectBackendStack(repoRoot) {
     const name = path.basename(file).toLowerCase();
     const relPath = rel(file);
 
-    if (name === 'package.json' && !relPath.includes('frontend') && !relPath.includes('selenium-tests') && !relPath.includes('scripts/security')) {
+    if (name === 'package.json' && !relPath.includes('frontend') && !relPath.includes('selenium-tests') && !relPath.includes('appium-tests') && !relPath.includes('load-tests') && !relPath.includes('scripts/security')) {
       try {
         const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
         const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
@@ -102,6 +102,10 @@ function detectBackendStack(repoRoot) {
     }
   }
 
+  findings.stacks.sort((a, b) => {
+    const score = (s) => (s.manifest.startsWith('backend/') ? 2 : 0) + (s.framework !== 'Node.js' && s.framework !== 'Python' ? 1 : 0);
+    return score(b) - score(a);
+  });
   findings.primaryStack = findings.stacks[0] || { language: 'Unknown', framework: 'Unknown' };
   return {
     ...findings,

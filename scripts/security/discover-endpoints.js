@@ -36,9 +36,12 @@ function discoverEndpoints(repoRoot) {
     while ((m = impRe.exec(content)) !== null) {
       importMap[m[1]] = path.normalize(path.resolve(path.dirname(file), m[2]));
     }
-    const useRe = /app\.use\(\s*["']([^"']+)["']\s*,\s*(\w+)\s*\)/g;
+    const useRe = /app\.use\(\s*["']([^"']+)["']\s*,([^)]+)\)/g;
     while ((m = useRe.exec(content)) !== null) {
-      if (importMap[m[2]]) mountPrefixes[importMap[m[2]]] = m[1];
+      const args = m[2].match(/\b\w+\b/g) || [];
+      for (const arg of args) {
+        if (importMap[arg]) mountPrefixes[importMap[arg]] = m[1];
+      }
     }
   }
 
