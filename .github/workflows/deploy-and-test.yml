@@ -52,12 +52,7 @@ jobs:
           touch web/frontend/dist/.nojekyll
           if git ls-remote --exit-code --heads origin reports-archive >/dev/null 2>&1; then
             git fetch origin reports-archive --depth=1
-            mkdir -p _archive_tmp
-            git --work-tree=_archive_tmp checkout origin/reports-archive -- reports || true
-            if [ -d "_archive_tmp/reports" ]; then
-              cp -r _archive_tmp/reports web/frontend/dist/reports
-            fi
-            rm -rf _archive_tmp
+            git archive origin/reports-archive reports | tar -x -C web/frontend/dist || true
           fi
 
       - name: Configure GitHub Pages

@@ -29,22 +29,27 @@ jobs:
           node-version: "22"
 
       - name: Set up JDK 21 for Android Gradle 9
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Setup Android SDK environment
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build web bundle, sync Capacitor & assemble Debug APK
         env:
           VITE_BASE_PATH: /
+          VITE_API_URL: ""
+          VITE_STATIC_FALLBACK: "1"
         run: |
           npm ci --prefix web/frontend
           npm run build --prefix web/frontend
           (cd web/frontend && npx cap sync android)
-          (cd web/frontend/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon)
+          (cd web/frontend/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon --max-workers=2)
 
       - name: Install Appium 2 & UiAutomator2 driver
         run: |
@@ -63,7 +68,7 @@ jobs:
       - name: Start Android Emulator, install APK & execute Appium E2E tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel
@@ -71,6 +76,7 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             adb wait-for-device
+            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
             adb shell input keyevent 82 || true
             adb install -r web/frontend/android/app/build/outputs/apk/debug/app-debug.apk
             nohup npx --prefix appium-tests appium --port 4723 --allow-insecure=chromedriver_autodownload > /tmp/appium.log 2>&1 &
@@ -128,11 +134,13 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/reports/latest/execution-report.html
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -148,11 +156,12 @@ jobs:
       - name: Assemble latest and historical GitHub Pages report tree
         run: |
           BUILD_DIR="build-$(printf '%03d' "${{ github.run_number }}")"
-          if git ls-remote --exit-code --heads origin reports-archive >/dev/null 2>&1; then
-            git clone --branch reports-archive --single-branch --depth=1 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" _repo_archive
+          REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$REPO_URL" reports-archive >/dev/null 2>&1; then
+            git clone --branch reports-archive --single-branch --depth=1 "$REPO_URL" _repo_archive
           else
             git init _repo_archive
-            (cd _repo_archive && git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" && git checkout --orphan reports-archive)
+            (cd _repo_archive && git remote add origin "$REPO_URL" && git checkout -b reports-archive)
           fi
 
           rm -rf _repo_archive/reports/latest
@@ -172,7 +181,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add reports
             git commit -m "Publish Appium test report ${BUILD_DIR}" || true
-            git push origin HEAD:reports-archive --force
+            git push -u origin reports-archive --force
           )
 
       - name: Build web site and merge reports for GitHub Pages
