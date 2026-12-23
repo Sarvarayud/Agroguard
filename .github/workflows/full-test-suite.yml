@@ -27,31 +27,26 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Selenium & app dependencies
-        run: npm ci --prefix selenium-tests
-      - name: Run 333 Selenium Web E2E tests (Live Pages if 200, else isolated full-stack)
         run: |
-          PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
-          HTTP_CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$PAGES_URL" || echo "000")
-          if [ "$HTTP_CODE" = "200" ]; then
-            echo "Testing live deployed GitHub Pages URL: $PAGES_URL"
-            BASE_URL="$PAGES_URL" npm test --prefix selenium-tests
-          else
-            echo "Pages not live yet (HTTP $HTTP_CODE); starting isolated backend & frontend on 127.0.0.1:5173"
-            npm ci --prefix backend
-            npm ci --prefix web/frontend
-            pip install -r backend/requirements.txt
-            python ai/yield_prediction/train.py
-            python ai/disease_detection/train.py
-            NODE_ENV=test PORT=4000 HOST=127.0.0.1 DB_PATH=/tmp/ag-sel.sqlite AUTH_RATE_LIMIT_MAX=5000 node backend/src/server.js > /tmp/ag-sel-be.log 2>&1 &
-            echo $! > /tmp/sel-be.pid
-            (cd web/frontend && npx vite --host 127.0.0.1 --port 5173 > /tmp/ag-sel-fe.log 2>&1 &)
-            timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; do sleep 1; done'
-            TEST_EXIT=0
-            ALLOW_LOCALHOST=true BASE_URL=http://127.0.0.1:5173 npm test --prefix selenium-tests || TEST_EXIT=$?
-            pkill -f "vite --host 127.0.0.1" 2>/dev/null || true
-            [ -f /tmp/sel-be.pid ] && kill "$(cat /tmp/sel-be.pid)" 2>/dev/null || true
-            exit "$TEST_EXIT"
-          fi
+          npm ci --prefix selenium-tests
+          npm ci --prefix backend
+          npm ci --prefix web/frontend
+          pip install -r backend/requirements.txt
+      - name: Run 333 Selenium Web E2E tests against isolated full-stack commit build
+        env:
+          PYTHON_BIN: python
+        run: |
+          python ai/yield_prediction/train.py
+          python ai/disease_detection/train.py
+          NODE_ENV=test PORT=4000 HOST=127.0.0.1 DB_PATH=/tmp/ag-sel.sqlite AUTH_RATE_LIMIT_MAX=5000 JWT_SECRET=ci-agroguard-sel node backend/src/server.js > /tmp/ag-sel-be.log 2>&1 &
+          echo $! > /tmp/sel-be.pid
+          (cd web/frontend && npx vite --host 127.0.0.1 --port 5173 > /tmp/ag-sel-fe.log 2>&1 &)
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; do sleep 1; done'
+          TEST_EXIT=0
+          ALLOW_LOCALHOST=true BASE_URL=http://127.0.0.1:5173 npm test --prefix selenium-tests || TEST_EXIT=$?
+          pkill -f "vite --host 127.0.0.1" 2>/dev/null || true
+          [ -f /tmp/sel-be.pid ] && kill "$(cat /tmp/sel-be.pid)" 2>/dev/null || true
+          exit "$TEST_EXIT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -81,35 +76,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Appium dependencies
-        run: npm ci --prefix appium-tests
-      - name: Run 332 Appium Mobile E2E tests (Live Pages if 200, else isolated full-stack)
+      - name: Install Appium & app dependencies
+        run: |
+          npm ci --prefix appium-tests
+          npm ci --prefix backend
+          npm ci --prefix web/frontend
+          pip install -r backend/requirements.txt
+      - name: Run 332 Appium Mobile E2E tests against isolated full-stack commit build
         env:
+          PYTHON_BIN: python
           CHROME_BINARY: ${{ steps.chrome.outputs.chrome-path }}
           CHROMEDRIVER_BINARY: ${{ steps.chrome.outputs.chromedriver-path }}
         run: |
-          PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
-          HTTP_CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$PAGES_URL/" || echo "000")
-          if [ "$HTTP_CODE" = "200" ]; then
-            echo "Testing live deployed GitHub Pages URL: $PAGES_URL"
-            APPIUM_PLATFORM=MobileWeb BASE_URL="$PAGES_URL" BUILD_NUMBER="${{ github.run_number }}" npm test --prefix appium-tests
-          else
-            echo "Pages not live yet (HTTP $HTTP_CODE); starting isolated backend & frontend on 127.0.0.1:5173"
-            npm ci --prefix backend
-            npm ci --prefix web/frontend
-            pip install -r backend/requirements.txt
-            python ai/yield_prediction/train.py
-            python ai/disease_detection/train.py
-            NODE_ENV=test PORT=4000 HOST=127.0.0.1 DB_PATH=/tmp/ag-app.sqlite AUTH_RATE_LIMIT_MAX=5000 node backend/src/server.js > /tmp/ag-app-be.log 2>&1 &
-            echo $! > /tmp/app-be.pid
-            (cd web/frontend && npx vite --host 127.0.0.1 --port 5173 > /tmp/ag-app-fe.log 2>&1 &)
-            timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; do sleep 1; done'
-            TEST_EXIT=0
-            APPIUM_PLATFORM=MobileWeb BASE_URL=http://127.0.0.1:5173 BUILD_NUMBER="${{ github.run_number }}" npm test --prefix appium-tests || TEST_EXIT=$?
-            pkill -f "vite --host 127.0.0.1" 2>/dev/null || true
-            [ -f /tmp/app-be.pid ] && kill "$(cat /tmp/app-be.pid)" 2>/dev/null || true
-            exit "$TEST_EXIT"
-          fi
+          python ai/yield_prediction/train.py
+          python ai/disease_detection/train.py
+          NODE_ENV=test PORT=4000 HOST=127.0.0.1 DB_PATH=/tmp/ag-app.sqlite AUTH_RATE_LIMIT_MAX=5000 JWT_SECRET=ci-agroguard-app node backend/src/server.js > /tmp/ag-app-be.log 2>&1 &
+          echo $! > /tmp/app-be.pid
+          (cd web/frontend && npx vite --host 127.0.0.1 --port 5173 > /tmp/ag-app-fe.log 2>&1 &)
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; do sleep 1; done'
+          TEST_EXIT=0
+          APPIUM_PLATFORM=MobileWeb BASE_URL=http://127.0.0.1:5173 BUILD_NUMBER="${{ github.run_number }}" npm test --prefix appium-tests || TEST_EXIT=$?
+          pkill -f "vite --host 127.0.0.1" 2>/dev/null || true
+          [ -f /tmp/app-be.pid ] && kill "$(cat /tmp/app-be.pid)" 2>/dev/null || true
+          exit "$TEST_EXIT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
