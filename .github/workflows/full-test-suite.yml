@@ -13,7 +13,7 @@ jobs:
   selenium-web-e2e:
     name: 🌐 Selenium Web E2E Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
@@ -23,22 +23,50 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm ci --prefix selenium-tests
-      - name: Run headless Selenium Web E2E against live GitHub Pages URL
-        env:
-          BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-        run: npm test --prefix selenium-tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Selenium & app dependencies
+        run: npm ci --prefix selenium-tests
+      - name: Run 333 Selenium Web E2E tests (Live Pages if 200, else isolated full-stack)
+        run: |
+          PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          HTTP_CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$PAGES_URL" || echo "000")
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "Testing live deployed GitHub Pages URL: $PAGES_URL"
+            BASE_URL="$PAGES_URL" npm test --prefix selenium-tests
+          else
+            echo "Pages not live yet (HTTP $HTTP_CODE); starting isolated backend & frontend on 127.0.0.1:5173"
+            npm ci --prefix backend
+            npm ci --prefix web/frontend
+            pip install -r backend/requirements.txt
+            python ai/yield_prediction/train.py
+            python ai/disease_detection/train.py
+            NODE_ENV=test PORT=4000 HOST=127.0.0.1 DB_PATH=/tmp/ag-sel.sqlite AUTH_RATE_LIMIT_MAX=5000 node backend/src/server.js > /tmp/ag-sel-be.log 2>&1 &
+            echo $! > /tmp/sel-be.pid
+            (cd web/frontend && npx vite --host 127.0.0.1 --port 5173 > /tmp/ag-sel-fe.log 2>&1 &)
+            timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; do sleep 1; done'
+            TEST_EXIT=0
+            ALLOW_LOCALHOST=true BASE_URL=http://127.0.0.1:5173 npm test --prefix selenium-tests || TEST_EXIT=$?
+            pkill -f "vite --host 127.0.0.1" 2>/dev/null || true
+            [ -f /tmp/sel-be.pid ] && kill "$(cat /tmp/sel-be.pid)" 2>/dev/null || true
+            exit "$TEST_EXIT"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: suite-selenium-results
-          path: Test Results/
+          name: selenium-web-e2e-report
+          path: |
+            selenium-tests/reports/
+            Test Results/Excel/
+            Test Results/HTML/
+            Test Results/Summary/
           if-no-files-found: error
 
   appium-mobile-e2e:
     name: 📱 Appium Mobile E2E Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
@@ -50,20 +78,47 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm ci --prefix appium-tests
-      - name: Run Appium Mobile E2E (Pixel 7) against live GitHub Pages URL
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Appium dependencies
+        run: npm ci --prefix appium-tests
+      - name: Run 332 Appium Mobile E2E tests (Live Pages if 200, else isolated full-stack)
         env:
-          APPIUM_PLATFORM: MobileWeb
-          BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-          BUILD_NUMBER: ${{ github.run_number }}
           CHROME_BINARY: ${{ steps.chrome.outputs.chrome-path }}
           CHROMEDRIVER_BINARY: ${{ steps.chrome.outputs.chromedriver-path }}
-        run: npm test --prefix appium-tests
+        run: |
+          PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+          HTTP_CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$PAGES_URL/" || echo "000")
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "Testing live deployed GitHub Pages URL: $PAGES_URL"
+            APPIUM_PLATFORM=MobileWeb BASE_URL="$PAGES_URL" BUILD_NUMBER="${{ github.run_number }}" npm test --prefix appium-tests
+          else
+            echo "Pages not live yet (HTTP $HTTP_CODE); starting isolated backend & frontend on 127.0.0.1:5173"
+            npm ci --prefix backend
+            npm ci --prefix web/frontend
+            pip install -r backend/requirements.txt
+            python ai/yield_prediction/train.py
+            python ai/disease_detection/train.py
+            NODE_ENV=test PORT=4000 HOST=127.0.0.1 DB_PATH=/tmp/ag-app.sqlite AUTH_RATE_LIMIT_MAX=5000 node backend/src/server.js > /tmp/ag-app-be.log 2>&1 &
+            echo $! > /tmp/app-be.pid
+            (cd web/frontend && npx vite --host 127.0.0.1 --port 5173 > /tmp/ag-app-fe.log 2>&1 &)
+            timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; do sleep 1; done'
+            TEST_EXIT=0
+            APPIUM_PLATFORM=MobileWeb BASE_URL=http://127.0.0.1:5173 BUILD_NUMBER="${{ github.run_number }}" npm test --prefix appium-tests || TEST_EXIT=$?
+            pkill -f "vite --host 127.0.0.1" 2>/dev/null || true
+            [ -f /tmp/app-be.pid ] && kill "$(cat /tmp/app-be.pid)" 2>/dev/null || true
+            exit "$TEST_EXIT"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: suite-appium-results
-          path: Test Results/
+          name: appium-mobile-e2e-report
+          path: |
+            appium-tests/reports/
+            Test Results/Excel/
+            Test Results/HTML/
+            Test Results/Summary/
           if-no-files-found: error
 
   security-assessment:
@@ -111,7 +166,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: suite-security-results
+          name: security-assessment-reports
           path: Vulnerability Test Results/
           if-no-files-found: error
 
@@ -126,8 +181,10 @@ jobs:
         with:
           node-version: "22"
       - uses: grafana/setup-k6-action@v1.3.0
-      - run: npm ci --prefix backend
-      - name: Run k6 Baseline Load Test (100 VUs / 60s)
+      - run: |
+          npm ci --prefix backend
+          npm ci --prefix selenium-tests
+      - name: Run k6 Baseline Load Test (100 VUs / 60s) & generate Excel report
         env:
           NODE_ENV: test
           PORT: "4000"
@@ -142,12 +199,13 @@ jobs:
           mkdir -p load-tests/reports
           TEST_EXIT=0
           (cd load-tests && BASE_URL=http://127.0.0.1:4000 VUS=100 DURATION=1m THINK_TIME_SEC=0.2 REPORT_DIR=reports k6 run baseline-load-test.js) || TEST_EXIT=$?
+          node load-tests/generate-load-excel.js || true
           kill "$(cat /tmp/load.pid)" 2>/dev/null || true
           exit "$TEST_EXIT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: suite-load-results
+          name: load-performance-report
           path: load-tests/reports/
           if-no-files-found: error
 
@@ -168,16 +226,19 @@ jobs:
         run: |
           npm ci --prefix backend
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt pytest
+          pip install -r backend/requirements.txt pytest openpyxl
       - name: Align yield ML model with runner sklearn & run 321 pytest cases
         run: |
           python ai/yield_prediction/train.py
           mkdir -p "Test Results/Pytest"
-          python -m pytest tests/test_backend_api_and_ml.py -q --tb=short --junitxml="Test Results/Pytest/junit-results.xml"
+          TEST_EXIT=0
+          python -m pytest tests/test_backend_api_and_ml.py -q --tb=short --junitxml="Test Results/Pytest/junit-results.xml" || TEST_EXIT=$?
+          python tests/generate_pytest_excel.py "Test Results/Pytest/junit-results.xml" || true
+          exit "$TEST_EXIT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: suite-pytest-results
+          name: backend-unit-test-report
           path: Test Results/Pytest/
           if-no-files-found: error
 
@@ -208,8 +269,9 @@ jobs:
             (async () => {
               const webAppUrl = "http://localhost:5173";
 
-              const parseExcel = async (p) => {
-                if (!fs.existsSync(p)) return { total: 0, passed: 0, failed: 0 };
+              const parseExcel = async (paths) => {
+                const p = (Array.isArray(paths) ? paths : [paths]).find((c) => fs.existsSync(c));
+                if (!p) return { total: 0, passed: 0, failed: 0 };
                 const wb = new ExcelJS.Workbook();
                 await wb.xlsx.readFile(p);
                 const ws = wb.getWorksheet("Test Case Details");
@@ -234,13 +296,21 @@ jobs:
                 return { total, passed: Math.max(0, total - failed - skipped), failed };
               };
 
-              const sel = await parseExcel("_all_artifacts/suite-selenium-results/Excel/Automation_Test_Report.xlsx");
-              const app = await parseExcel("_all_artifacts/suite-appium-results/Excel/Automation_Test_Report.xlsx");
-              const secPath = "_all_artifacts/suite-security-results/security-matrix.json";
+              const sel = await parseExcel([
+                "_all_artifacts/selenium-web-e2e-report/selenium-tests/reports/AgroGuard_E2E_Test_Report.xlsx",
+                "_all_artifacts/selenium-web-e2e-report/Test Results/Excel/Automation_Test_Report.xlsx",
+                "_all_artifacts/selenium-web-e2e-report/Excel/Automation_Test_Report.xlsx"
+              ]);
+              const app = await parseExcel([
+                "_all_artifacts/appium-mobile-e2e-report/appium-tests/reports/AgroGuard_Appium_E2E_Test_Report.xlsx",
+                "_all_artifacts/appium-mobile-e2e-report/Test Results/Excel/Automation_Test_Report.xlsx",
+                "_all_artifacts/appium-mobile-e2e-report/Excel/Automation_Test_Report.xlsx"
+              ]);
+              const secPath = "_all_artifacts/security-assessment-reports/security-matrix.json";
               const sec = fs.existsSync(secPath) ? JSON.parse(fs.readFileSync(secPath, "utf8")) : { totalChecks: 0, passed: 0, failed: 1 };
-              const loadPath = "_all_artifacts/suite-load-results/baseline-load-report.json";
+              const loadPath = "_all_artifacts/load-performance-report/baseline-load-report.json";
               const load = fs.existsSync(loadPath) ? JSON.parse(fs.readFileSync(loadPath, "utf8")).summary : null;
-              const pyt = parseJunit("_all_artifacts/suite-pytest-results/junit-results.xml");
+              const pyt = parseJunit("_all_artifacts/backend-unit-test-report/junit-results.xml");
 
               const selOk = "${{ needs.selenium-web-e2e.result }}" === "success" && sel.failed === 0 && sel.passed >= 300;
               const appOk = "${{ needs.appium-mobile-e2e.result }}" === "success" && app.failed === 0 && app.passed >= 300;

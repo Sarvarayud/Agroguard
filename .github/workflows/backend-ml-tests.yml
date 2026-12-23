@@ -30,13 +30,16 @@ jobs:
         run: |
           npm ci --prefix backend
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt pytest
+          pip install -r backend/requirements.txt pytest openpyxl
 
       - name: Run 321 parameterized Pytest checks
         run: |
           python ai/yield_prediction/train.py
           mkdir -p "Test Results/Pytest"
-          python -m pytest tests/test_backend_api_and_ml.py -q --tb=short --junitxml="Test Results/Pytest/junit-results.xml"
+          TEST_EXIT=0
+          python -m pytest tests/test_backend_api_and_ml.py -q --tb=short --junitxml="Test Results/Pytest/junit-results.xml" || TEST_EXIT=$?
+          python tests/generate_pytest_excel.py "Test Results/Pytest/junit-results.xml" || true
+          exit "$TEST_EXIT"
 
       - name: Publish Pytest Summary to GitHub Actions
         if: always()

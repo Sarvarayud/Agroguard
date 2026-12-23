@@ -26,8 +26,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install backend dependencies
-        run: npm ci --prefix backend
+      - name: Install backend & Excel reporter dependencies
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix selenium-tests
 
       - name: Start isolated AgroGuard backend server
         env:
@@ -56,6 +58,7 @@ jobs:
         run: |
           mkdir -p reports
           k6 run baseline-load-test.js
+          node ../load-tests/generate-load-excel.js || true
 
       - name: Stop isolated backend server
         if: always()
