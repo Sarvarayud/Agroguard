@@ -1,26 +1,30 @@
 {
-  "tool": "k6",
+  "tool": "node-concurrent-load (k6-compatible)",
   "config": {
-    "baseUrl": "http://127.0.0.1:4000",
+    "baseUrl": "http://127.0.0.1:4097",
     "virtualUsers": 100,
-    "duration": "1m",
+    "duration": "60s",
     "thinkTimeSec": 0.2
   },
   "summary": {
-    "durationSec": 60.22,
-    "totalRequests": 29622,
-    "ok": 29622,
+    "durationSec": 60.19,
+    "totalRequests": 27155,
+    "ok": 27155,
     "fail": 0,
     "errorRatePct": 0,
-    "rps": 491.87,
+    "rps": 451.15,
+    "checksPassed": 81465,
+    "checksFailed": 0,
+    "slaTotal": 320,
+    "slaPassed": 320,
     "latencyMs": {
-      "min": 0,
-      "avg": 2.32,
-      "med": 1.59,
-      "p90": 3.67,
-      "p95": 5.08,
-      "max": 139.78
+      "min": 0.82,
+      "avg": 17.45,
+      "med": 17.47,
+      "p90": 28.08,
+      "p95": 31.89,
+      "max": 114.37
     }
   },
-  "timestamp": "2026-12-15T19:27:52.979Z"
+  "timestamp": "2026-12-23T07:01:18.614Z"
 }

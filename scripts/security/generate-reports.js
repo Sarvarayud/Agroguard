@@ -267,6 +267,31 @@ async function main() {
     JSON.stringify({ totalChecks: matrix.totalChecks, passed: matrix.passed, failed: matrix.failed }, null, 2)
   );
 
+  // Also emit dedicated 320-case Excel workbook for Security Test Suite
+  const secWb = new ExcelJS.Workbook();
+  const secSum = secWb.addWorksheet('Summary');
+  secSum.mergeCells('A1:E1');
+  secSum.getCell('A1').value = 'AgroGuard AI — Security SAST & DAST Test Case Report';
+  secSum.getCell('A1').font = { bold: true, size: 15, color: { argb: 'FFFFFFFF' } };
+  secSum.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A2F' } };
+  secSum.getRow(1).height = 30;
+  secSum.addRow(['Total Security Checks', matrix.totalChecks, 'Passed', matrix.passed]);
+  secSum.addRow(['Failed', matrix.failed, 'Security Score (/100)', score]);
+  secSum.columns = [{ width: 26 }, { width: 18 }, { width: 24 }, { width: 18 }, { width: 18 }];
+  addStyledSheet(
+    secWb,
+    'Test Case Details',
+    [
+      { header: 'Check ID', key: 'id', width: 14 },
+      { header: 'Category', key: 'category', width: 26 },
+      { header: 'Security Check Description', key: 'name', width: 52 },
+      { header: 'Status', key: 'status', width: 12 },
+      { header: 'Observed Detail', key: 'detail', width: 32 },
+    ],
+    matrix.checks
+  );
+  await secWb.xlsx.writeFile(path.join(outDir, 'AgroGuard_Security_Test_Report.xlsx'));
+
   console.log(`Generated reports in ${outDir}`);
   console.log(`Stack: ${stack.primaryStack.language} (${stack.primaryStack.framework}) | Endpoints: ${endpoints.length} | Findings: ${totalFindings} (C:${counts.Critical}, H:${counts.High}, M:${counts.Medium}, L:${counts.Low}) | Score: ${score}/100 | Security Cases: ${matrix.passed}/${matrix.totalChecks}`);
 

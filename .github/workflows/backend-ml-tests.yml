@@ -38,7 +38,7 @@ jobs:
           mkdir -p "Test Results/Pytest"
           TEST_EXIT=0
           python -m pytest tests/test_backend_api_and_ml.py -q --tb=short --junitxml="Test Results/Pytest/junit-results.xml" || TEST_EXIT=$?
-          python tests/generate_pytest_excel.py "Test Results/Pytest/junit-results.xml" || true
+          node tests/generate-pytest-excel.js "Test Results/Pytest/junit-results.xml" || true
           exit "$TEST_EXIT"
 
       - name: Publish Pytest Summary to GitHub Actions
