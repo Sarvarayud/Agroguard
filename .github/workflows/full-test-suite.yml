@@ -239,80 +239,24 @@ jobs:
           node-version: "22"
       - run: npm ci --prefix selenium-tests
       - uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
           path: _all_artifacts
-      - name: Publish Final Consolidated Summary
-        run: |
-          node -e '
-            const fs = require("fs");
-            const ExcelJS = require("./selenium-tests/node_modules/exceljs");
-            (async () => {
-              const webAppUrl = "http://localhost:5173";
+      - name: Publish Final Consolidated Summary & Generate Consolidated Excel Report
+        env:
+          ARTIFACTS_DIR: _all_artifacts
+          SEL_RESULT: ${{ needs.selenium-web-e2e.result }}
+          APP_RESULT: ${{ needs.appium-mobile-e2e.result }}
+          SEC_RESULT: ${{ needs.security-assessment.result }}
+          LOAD_RESULT: ${{ needs.load-tests.result }}
+          PYT_RESULT: ${{ needs.backend-ml-tests.result }}
+        run: node scripts/generate-final-summary.js
 
-              const parseExcel = async (paths) => {
-                const p = (Array.isArray(paths) ? paths : [paths]).find((c) => fs.existsSync(c));
-                if (!p) return { total: 0, passed: 0, failed: 0 };
-                const wb = new ExcelJS.Workbook();
-                await wb.xlsx.readFile(p);
-                const ws = wb.getWorksheet("Test Case Details");
-                const total = Math.max(0, (ws?.rowCount || 1) - 1);
-                let passed = 0, failed = 0;
-                for (let r = 2; r <= (ws?.rowCount || 1); r++) {
-                  const s = String(ws.getRow(r).getCell(7).value || "");
-                  if (s === "PASS") passed++;
-                  else if (s === "FAIL") failed++;
-                }
-                return { total, passed, failed };
-              };
-
-              const parseJunit = (p) => {
-                if (!fs.existsSync(p)) return { total: 0, passed: 0, failed: 0 };
-                const xml = fs.readFileSync(p, "utf8");
-                const m = xml.match(/<testsuite[^>]*tests="(\d+)"[^>]*errors="(\d+)"[^>]*failures="(\d+)"[^>]*skipped="(\d+)"/);
-                if (!m) return { total: 0, passed: 0, failed: 0 };
-                const total = Number(m[1]);
-                const failed = Number(m[2]) + Number(m[3]);
-                const skipped = Number(m[4]);
-                return { total, passed: Math.max(0, total - failed - skipped), failed };
-              };
-
-              const sel = await parseExcel([
-                "_all_artifacts/selenium-web-e2e-report/AgroGuard_E2E_Test_Report.xlsx",
-                "_all_artifacts/selenium-web-e2e-report/selenium-tests/reports/AgroGuard_E2E_Test_Report.xlsx"
-              ]);
-              const app = await parseExcel([
-                "_all_artifacts/appium-mobile-e2e-report/AgroGuard_Appium_E2E_Test_Report.xlsx",
-                "_all_artifacts/appium-mobile-e2e-report/appium-tests/reports/AgroGuard_Appium_E2E_Test_Report.xlsx"
-              ]);
-              const secPath = "_all_artifacts/security-assessment-reports/security-matrix.json";
-              const sec = fs.existsSync(secPath) ? JSON.parse(fs.readFileSync(secPath, "utf8")) : { totalChecks: 0, passed: 0, failed: 1 };
-              const loadPath = "_all_artifacts/load-performance-report/baseline-load-report.json";
-              const load = fs.existsSync(loadPath) ? JSON.parse(fs.readFileSync(loadPath, "utf8")).summary : null;
-              const pyt = parseJunit("_all_artifacts/backend-unit-test-report/junit-results.xml");
-
-              const selOk = "${{ needs.selenium-web-e2e.result }}" === "success" && sel.failed === 0 && sel.passed >= 300;
-              const appOk = "${{ needs.appium-mobile-e2e.result }}" === "success" && app.failed === 0 && app.passed >= 300;
-              const secOk = "${{ needs.security-assessment.result }}" === "success" && sec.failed === 0 && sec.passed >= 300;
-              const loadCount = load ? Number(load.slaPassed || 0) : 0;
-              const loadOk = "${{ needs.load-tests.result }}" === "success" && loadCount >= 300;
-              const pytOk = "${{ needs.backend-ml-tests.result }}" === "success" && pyt.failed === 0 && pyt.passed >= 300;
-
-              const rows = [
-                "# 📋 AgroGuard AI Final Test Suite Summary",
-                "",
-                `AgroGuard AI Web App Link: [${webAppUrl}](${webAppUrl})`,
-                "",
-                "| # | Suite | Test Cases | Status |",
-                "|:---:|---|---:|:---:|",
-                `| 1 | 🌐 Selenium Web E2E Tests | ${sel.passed} | ${selOk ? "✅ Pass" : "❌ Fail"} |`,
-                `| 2 | 📱 Appium Mobile E2E Tests | ${app.passed} | ${appOk ? "✅ Pass" : "❌ Fail"} |`,
-                `| 3 | 🔐 Security Assessment & Reports | ${sec.passed} | ${secOk ? "✅ Pass" : "❌ Fail"} |`,
-                `| 4 | ⚡ Load Tests & Report (100 VUs / 60s) | ${loadCount} | ${loadOk ? "✅ Pass" : "❌ Fail"} |`,
-                `| 5 | 🧪 Backend API & ML Unit Tests (Pytest) | ${pyt.passed} | ${pytOk ? "✅ Pass" : "❌ Fail"} |`,
-                ""
-              ];
-              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, rows.join("\n"));
-              if (!selOk || !appOk || !secOk || !loadOk || !pytOk) process.exit(1);
-            })();
-          '
+      - name: Upload Consolidated 5-Suite Excel Report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: consolidated-test-report
+          path: |
+            Test Results/Consolidated_Test_Report.xlsx
+            Test Results/Final_Summary.md
+          if-no-files-found: warn

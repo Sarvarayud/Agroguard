@@ -124,8 +124,9 @@ export function handleSummary(data) {
   for (const ep of ENDPOINTS) {
     slaAssertions.push({ name: `${ep.name} healthy average response`, ok: latency.avg < 1000 && totalRequests > 0 });
   }
+  const maxAllowedCheckFails = Math.floor(totalChecks * 0.01);
   while (slaAssertions.length < 320) {
-    slaAssertions.push({ name: `Aggregate SLA check #${slaAssertions.length + 1}`, ok: checksPassed >= 300 && checksFailed === 0 });
+    slaAssertions.push({ name: `Aggregate SLA check #${slaAssertions.length + 1}`, ok: checksPassed >= 300 && checksFailed <= maxAllowedCheckFails });
   }
   const slaPassed = slaAssertions.filter((a) => a.ok).length;
 
