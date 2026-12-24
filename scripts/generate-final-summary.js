@@ -268,7 +268,7 @@ async function main() {
   await wb.xlsx.writeFile(consolidatedXlsx);
 
   // Build Markdown Summary
-  const webAppUrl = 'http://localhost:5173';
+  const webAppUrl = process.env.WEB_APP_URL || 'https://sarvarayud.github.io/SPIC-7-Agroguard/';
   const totalPassPct = fmtPct(totals.passed, totals.total);
   const allOk =
     missing.length === 0 &&

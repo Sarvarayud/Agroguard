@@ -230,7 +230,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: agroguard-web-app
-      url: http://localhost:5173
+      url: https://sarvarayud.github.io/SPIC-7-Agroguard/
 
     steps:
       - uses: actions/checkout@v4
@@ -249,6 +249,7 @@ jobs:
           SEC_RESULT: ${{ needs.security-assessment.result }}
           LOAD_RESULT: ${{ needs.load-tests.result }}
           PYT_RESULT: ${{ needs.backend-ml-tests.result }}
+          WEB_APP_URL: https://sarvarayud.github.io/SPIC-7-Agroguard/
         run: node scripts/generate-final-summary.js
 
       - name: Upload Consolidated 5-Suite Excel Report artifact
